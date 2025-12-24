@@ -1,9 +1,10 @@
+
+import "dotenv/config"; 
+
 import app from "./app.js";
-import dotenv from "dotenv";
 import cluster from "node:cluster";
 import os from "node:os";
 
-dotenv.config();
 
 const PORT = process.env.PORT || 3000;
 const ENV = process.env.NODE_ENV || "development";
@@ -17,7 +18,7 @@ const handleShutdown = (signal) => {
 
 // Logging
 const logServerInfo = () => {
-  console.log(`[${new Date().toISOString()}] Server running in ${ENV} mode on port ${PORT}`);
+  console.log(`[${new Date().toISOString()}] Server running in ${ENV} mode on port http://127.0.0.1:${PORT}`);
 };
 
 // Cluster setup (multi-core support)

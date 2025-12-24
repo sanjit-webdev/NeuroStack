@@ -1,9 +1,26 @@
-export const validateRegister = (req, res, next) => {
-  const { email, password, refCode } = req.body;
+import Joi from "joi";
 
-  if (!email || !password || !refCode) {
-    return res.status(400).json({ message: "Missing required fields" });
-  }
+// Validation schema for register
+export const registerSchema = Joi.object({
+  email: Joi.string().email().required().messages({
+    "string.empty": "Email is required",
+    "string.email": "Email must be a valid email",
+  }),
+  password: Joi.string().min(6).required().messages({
+    "string.empty": "Password is required",
+    "string.min": "Password must be at least 6 characters",
+  }),
+  refCode: Joi.string().optional(),
+  sponsorUserId: Joi.string().uuid().optional().allow(null), // Note: Changed to string/uuid to match your Prisma String @id
+});
 
-  next();
-};
+// Validation schema for login
+export const loginSchema = Joi.object({
+  email: Joi.string().email().required().messages({
+    "string.empty": "Email is required",
+    "string.email": "Email must be a valid email",
+  }),
+  password: Joi.string().required().messages({
+    "string.empty": "Password is required",
+  }),
+});

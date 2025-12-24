@@ -8,6 +8,14 @@ yarn-error.log*
 pnpm-debug.log*
 
 # =========================
+# Prisma (New Additions)
+# =========================
+# Ignore the generated client (especially since you use a custom output folder)
+/prisma/generated/
+# Ignore migration lock files if you are working in a team
+*.prisma-lock
+
+# =========================
 # Environment variables
 # =========================
 .env
@@ -44,17 +52,15 @@ coverage/
 # Database
 # =========================
 *.sqlite
+*.sqlite-journal
 *.db
+*.db-journal
 postgres-data/
 
 # =========================
-# Temporary files
+# Temporary files / Runtime
 # =========================
 tmp/
 temp/
-
-# =========================
-# Runtime
-# =========================
 .pid
 *.pid

@@ -1,4 +1,17 @@
-import crypto from "crypto";
+import bcrypt from 'bcrypt';
 
-export const hashPassword = (password) =>
-  crypto.createHash("sha256").update(password).digest("hex");
+const SALT_ROUNDS = 10;
+
+/**
+ * Hash a password using Bcrypt
+ */
+export const hashPassword = async (password) => {
+  return await bcrypt.hash(password, SALT_ROUNDS);
+};
+
+/**
+ * Compare a plain text password with a Bcrypt hash
+ */
+export const comparePassword = async (password, hashedPassword) => {
+  return await bcrypt.compare(password, hashedPassword);
+};

@@ -1,25 +1,8 @@
-import pg from "pg";
-import logger from "./logger.js";
+import { Sequelize } from "sequelize";
 
-const { Pool } = pg;
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl:
-    process.env.NODE_ENV === "production"
-      ? { rejectUnauthorized: false }
-      : false,
+const sequelize = new Sequelize(process.env.DATABASE_URL, {
+  dialect: "postgres",
+  logging: console.log, // disable in production
 });
 
-export const connectDB = async () => {
-  const client = await pool.connect();
-  client.release();
-  logger.info("PostgreSQL connected");
-};
-
-export const closeDB = async () => {
-  await pool.end();
-  logger.info("PostgreSQL pool closed");
-};
-
-export default pool;
+export default sequelize;

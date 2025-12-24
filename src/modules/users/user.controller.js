@@ -8,3 +8,13 @@ export const register = async (req, res, next) => {
     next(err);
   }
 };
+
+export const login = async (req, res, next) => {
+  try {
+    // Passes email and password from req.body to the service
+    const result = await service.loginUser(req.body);
+    res.status(200).json({ success: true, data : result });
+  } catch (err) {
+    next(err); 
+  }
+};

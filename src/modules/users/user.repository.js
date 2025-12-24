@@ -1,22 +1,50 @@
-import db from "../../config/database.js";
+import prisma from "../../../prisma/client.js"; // use import, add .js if needed
 
-export const createUser = async ({ email, passwordHash, refCode, sponsorId }) => {
-  const { rows } = await db.query(
-    `
-    INSERT INTO users (email, password_hash, ref_code, sponsor_user_id)
-    VALUES ($1, $2, $3, $4)
-    RETURNING id, email, ref_code
-    `,
-    [email, passwordHash, refCode, sponsorId]
-  );
-
-  return rows[0];
+/**
+ * Create a new user
+ */
+export const createUser = async ({ email, passwordHash, refCode, sponsorId = null }) => {
+  return prisma.user.create({
+    data: {
+      email,
+      passwordHash,
+      refCode,
+      sponsorUserId: sponsorId, // Prisma field name
+    },
+    select: {
+      id: true,
+      email: true,
+      refCode: true,
+    },
+  });
 };
 
+/**
+ * Find user by email
+ */
 export const findUserByEmail = async (email) => {
-  const { rows } = await db.query(
-    "SELECT * FROM users WHERE email = $1",
-    [email]
-  );
-  return rows[0];
+  return prisma.user.findUnique({
+    where: { email },
+    select: {
+      id: true,
+      email: true,
+      refCode: true,
+      passwordHash: true,
+      sponsorUserId: true,
+    },
+  });
+};
+
+/**
+ * Find user by referral code
+ */
+export const findUserByRefCode = async (refCode) => {
+  return prisma.user.findUnique({
+    where: { refCode },
+    select: {
+      id: true,
+      email: true,
+      refCode: true,
+    },
+  });
 };

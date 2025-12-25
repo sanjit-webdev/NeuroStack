@@ -1,7 +1,9 @@
+import { performance } from "node:perf_hooks";
+import ApiError from "../../../utils/ApiError.js";
+
 import callOpenAI from "./openai.provider.js";
 import callClaude from "./claude.provider.js";
 import callGemini from "./gemini.provider.js";
-import { performance } from "node:perf_hooks";
 
 const PROVIDERS = {
   openai: callOpenAI,
@@ -10,13 +12,30 @@ const PROVIDERS = {
 };
 
 export async function runProvider({ model, prompt }) {
-  const start = performance.now();
-
   const providerFn = PROVIDERS[model] || PROVIDERS.openai;
-  const raw = await providerFn(prompt);
+  const providerName = PROVIDERS[model] ? model : "openai";
 
-  return {
-    raw,
-    latency: Math.round(performance.now() - start),
-  };
+  const startedAt = performance.now();
+
+  try {
+    const raw = await providerFn(prompt);
+
+    return {
+      raw,
+      latency: Math.round(performance.now() - startedAt),
+      provider: providerName,
+    };
+  } catch (error) {
+    const latency = Math.round(performance.now() - startedAt);
+
+    /**
+     * Normalize provider errors
+     * This keeps orchestrator + analytics clean
+     */
+    throw new ApiError(502, "AI provider request failed", {
+      provider: providerName,
+      latencyMs: latency,
+      originalMessage: error.message,
+    });
+  }
 }

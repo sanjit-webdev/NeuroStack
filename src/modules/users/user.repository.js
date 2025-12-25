@@ -1,4 +1,4 @@
-import prisma from "../../../prisma/client.js"; // use import, add .js if needed
+import prisma from "../../../prisma/client.js";
 
 /**
  * Create a new user
@@ -9,7 +9,7 @@ export const createUser = async ({ email, passwordHash, refCode, sponsorId = nul
       email,
       passwordHash,
       refCode,
-      sponsorUserId: sponsorId, // Prisma field name
+      sponsorUserId: sponsorId,
     },
     select: {
       id: true,
@@ -46,5 +46,33 @@ export const findUserByRefCode = async (refCode) => {
       email: true,
       refCode: true,
     },
+  });
+};
+
+/**
+ * Save a refresh token
+ */
+export const saveRefreshToken = async (userId, token) => {
+  return prisma.refreshToken.create({
+    data: { userId, token },
+  });
+};
+
+/**
+ * Validate refresh token
+ */
+export const isRefreshTokenValid = async (userId, token) => {
+  const rt = await prisma.refreshToken.findUnique({
+    where: { token },
+  });
+  return rt && rt.userId === userId;
+};
+
+/**
+ * Delete refresh token (logout)
+ */
+export const deleteRefreshToken = async (token) => {
+  return prisma.refreshToken.deleteMany({
+    where: { token },
   });
 };

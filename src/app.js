@@ -3,6 +3,7 @@ import requestLogger from "./middlewares/requestLogger.js";
 import errorHandler from "./middlewares/error.middleware.js";
 import notFound from "./middlewares/notFound.js";
 import userRoutes from "./modules/users/user.routes.js";
+import aleroRoutes from "./modules/alero-ai/alero.routes.js";
 
 const app = express();
 
@@ -11,6 +12,7 @@ app.use(requestLogger);
 
 // routes
 app.use("/api/users", userRoutes);
+app.use("/api/alero", aleroRoutes);
 
 // health check
 app.get("/health", (_, res) => {

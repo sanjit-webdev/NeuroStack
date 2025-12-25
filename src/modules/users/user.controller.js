@@ -1,9 +1,14 @@
-import * as service from "./user.service.js";
+import {
+  registerUser,
+  loginUser,
+  refreshAccessToken,
+  logoutUser,
+} from "./user.service.js";
 
 export const register = async (req, res, next) => {
   try {
-    const user = await service.registerUser(req.body);
-    res.status(201).json({ success: true, data: user });
+    const user = await registerUser(req.body);
+    res.json(user);
   } catch (err) {
     next(err);
   }
@@ -11,10 +16,29 @@ export const register = async (req, res, next) => {
 
 export const login = async (req, res, next) => {
   try {
-    // Passes email and password from req.body to the service
-    const result = await service.loginUser(req.body);
-    res.status(200).json({ success: true, data : result });
+    const result = await loginUser(req.body);
+    res.json(result);
   } catch (err) {
-    next(err); 
+    next(err);
+  }
+};
+
+export const refreshToken = async (req, res, next) => {
+  try {
+    const { refreshToken } = req.body;
+    const token = await refreshAccessToken(refreshToken);
+    res.json(token);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const logout = async (req, res, next) => {
+  try {
+    const { refreshToken } = req.body;
+    await logoutUser(refreshToken);
+    res.json({ message: "Logged out successfully" });
+  } catch (err) {
+    next(err);
   }
 };

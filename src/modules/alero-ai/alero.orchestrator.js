@@ -4,6 +4,8 @@ import { classifyMessage } from "./router/message.classifier.js";
 import routeModel from "./router/model.router.js";
 import { buildPrompt } from "./utils/prompt.builder.js";
 import { runProvider } from "./providers/provider.gateway.js";
+
+import { preProcessMessage } from "./pipeline/preprocess.pipeline.js";
 import { postProcessResponse } from "./pipeline/response.pipeline.js";
 
 import { estimateTotalTokens } from "./utils/token.estimator.js";
@@ -12,71 +14,73 @@ import { calculateCost } from "./utils/cost.calculator.js";
 import { logSuccess, logFailure } from "./analytics/alero.analytics.js";
 
 export async function generateAleroResponse({
-    user,
-    message,
-    history = [],
+  user,
+  message,
+  history = [],
 }) {
-    const startedAt = performance.now();
-    const model = routeModel({ user, message });
+  const startedAt = performance.now();
+
+  let context;
+
+  try {
+    /* 0️⃣ Pre-process user input */
+    const safeMessage = preProcessMessage(message);
+
+    const category = classifyMessage(safeMessage);
+    const model = routeModel({ user, message: safeMessage });
 
     const prompt = buildPrompt({
-        message,
-        history,
-        model,
+      message: safeMessage,
+      history,
+      model,
     });
 
-    const context = {
-        user,
-        message,
-        history,
-        model,
-        prompt,
+    context = {
+      user,
+      message: safeMessage,
+      history,
+      category,
+      model,
+      prompt,
     };
 
-    
+    /* 1️⃣ Call provider */
+    const providerResult = await runProvider(context);
 
-    try {
-        /* 1️⃣ Call provider */
-        const providerResult = await runProvider(context);
-        console.log(providerResult);
-        return;
-        // { raw, latency, usage? }
+    /* 2️⃣ Post-process model response */
+    const output = postProcessResponse(providerResult.raw);
 
-        /* 2️⃣ Post-process response */
-        const output = postProcessResponse(providerResult.raw);
+    /* 3️⃣ Token estimation */
+    const tokens = estimateTotalTokens({
+      prompt,
+      response: output,
+      model,
+    });
 
-        /* 3️⃣ Token estimation */
-        const tokens = estimateTotalTokens({
-            prompt,
-            response: output,
-            model,
-        });
+    /* 4️⃣ Cost calculation */
+    const cost = calculateCost({
+      model,
+      promptTokens: tokens.promptTokens,
+      responseTokens: tokens.responseTokens,
+    });
 
-        /* 4️⃣ Cost calculation */
-        const cost = calculateCost({
-            model,
-            promptTokens: tokens.promptTokens,
-            responseTokens: tokens.responseTokens,
-        });
+    /* 5️⃣ Async analytics logging */
+    await logSuccess({
+      context,
+      output,
+      providerLatency: providerResult.latency,
+      totalLatency: Math.round(performance.now() - startedAt),
+      tokens,
+      cost,
+    });
 
-        /* 5️⃣ Async analytics logging */
-        await logSuccess({
-            context,
-            output,
-            providerLatency: providerResult.latency,
-            totalLatency: Math.round(performance.now() - startedAt),
-            tokens,
-            cost,
-        });
-
-        return output;
-    } catch (error) {
-        await logFailure({
-            context,
-            error,
-            totalLatency: Math.round(performance.now() - startedAt),
-        });
-
-        throw error;
-    }
+    return output;
+  } catch (error) {
+    await logFailure({
+      context: context ?? { user, message },
+      error,
+      totalLatency: Math.round(performance.now() - startedAt),
+    });
+    throw error;
+  }
 }

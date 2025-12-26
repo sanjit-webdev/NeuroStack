@@ -32,13 +32,13 @@ model AleroChatLog {
 
   userId            String
   userEmail         String?
-  userTier          String   // free / pro / enterprise
+  userTier          String
 
   requestText       String
-  requestCategory   String?  // legal, emotional, data, general
+  requestCategory   String?
   requestLength     Int
 
-  modelUsed         String   // gpt4, claude, gemini
+  modelUsed         String
   providerLatencyMs Int
 
   responseText      String
@@ -48,18 +48,24 @@ model AleroChatLog {
   success           Boolean
   errorMessage      String?
 
+  failureType       String?  // SAFETY_BLOCK | PROVIDER_ERROR | TIMEOUT | INTERNAL
+  wasProviderCalled Boolean  @default(false)
+  blockedKeyword    String?
+
   ipAddress         String?
   userAgent         String?
 
-  promptTokens        Int
-  responseTokens      Int
-  totalTokens         Int
+  promptTokens      Int
+  responseTokens    Int
+  totalTokens       Int
 
-  requestCostUsd      Decimal @db.Decimal(10,6)
+  requestCostUsd    Decimal  @db.Decimal(10,6)
 
   createdAt         DateTime @default(now())
 
   @@index([userId])
   @@index([modelUsed])
   @@index([createdAt])
+  @@index([success])
+  @@index([failureType])
 }

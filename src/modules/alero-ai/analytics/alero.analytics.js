@@ -1,5 +1,7 @@
 import { aleroAnalyticsQueue } from "../infra/queues/alero-analytics.queue.js";
 import { maskPII } from "../utils/pii.masker.js";
+import prisma from "../../../../prisma/client.js";
+
 
 /**
  * SUCCESS LOG
@@ -59,7 +61,7 @@ export async function logFailure({
     requestCategory: context.category,
     requestLength: context.message.length,
 
-    modelUsed: context.model,
+    modelUsed: context.model || "unknown",
     providerLatencyMs: Math.round(providerLatency),
 
     responseText: "",

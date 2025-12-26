@@ -1,41 +1,75 @@
 import { performance } from "node:perf_hooks";
 import ApiError from "../../../utils/ApiError.js";
 
+// Import actual providers
 import callOpenAI from "./openai.provider.js";
 import callClaude from "./claude.provider.js";
 import callGemini from "./gemini.provider.js";
 
+/**
+ * Mapping of modelRoute keys to actual provider functions.
+ * Using Uppercase to match the output from your AI Router.
+ */
 const PROVIDERS = {
-  openai: callOpenAI,
-  claude: callClaude,
-  gemini: callGemini,
+  GPT4: callOpenAI,
+  CLAUDE: callClaude,
+  GEMINI: callGemini,
 };
 
-export async function runProvider({ model, prompt }) {
-  const providerFn = PROVIDERS[model] || PROVIDERS.openai;
-  const providerName = PROVIDERS[model] ? model : "openai";
+/**
+ * Run AI provider with a robust fallback mechanism.
+ * @param {Object} params
+ * @param {string} params.model - Preferred model (GPT4, CLAUDE, GEMINI)
+ * @param {string} params.systemInstruction - The system persona or rules
+ * @param {string} params.prompt - The user's specific request
+ */
+export async function runProvider({ model, prompt, systemInstruction = ''}) {
+  // 1. Normalize model selection
+  const primary = model?.toUpperCase();
+  const availableProviders = Object.keys(PROVIDERS);
 
-  const startedAt = performance.now();
+  // Default to GEMINI if model is missing or not found (reliable fallback)
+  const firstChoice = PROVIDERS[primary] ? primary : "GEMINI";
 
-  try {
-    const raw = await providerFn(prompt);
+  // 2. Create fallback queue: [Primary, ...others]
+  const providersToTry = [
+    firstChoice,
+    ...availableProviders.filter((p) => p !== firstChoice),
+  ];
 
-    return {
-      raw,
-      latency: Math.round(performance.now() - startedAt),
-      provider: providerName,
-    };
-  } catch (error) {
-    const latency = Math.round(performance.now() - startedAt);
+  let lastError = null;
 
-    /**
-     * Normalize provider errors
-     * This keeps orchestrator + analytics clean
-     */
-    throw new ApiError(502, "AI provider request failed", {
-      provider: providerName,
-      latencyMs: latency,
-      originalMessage: error.message,
-    });
+  for (const providerName of providersToTry) {
+    const providerFn = PROVIDERS[providerName];
+    const startedAt = performance.now();
+
+    try {
+      const finalPrompt = systemInstruction
+        ? `Instructions: ${systemInstruction}\n\nUser Message: ${prompt}`
+        : prompt;
+
+      const text = await providerFn({finalPrompt});
+
+      return {
+        text,
+        latency: Math.round(performance.now() - startedAt),
+        provider: providerName,
+      };
+    } catch (error) {
+      console.warn(`Provider ${providerName} failed, trying fallback...`);
+
+      lastError = {
+        provider: providerName,
+        message: error.message,
+        at: new Date().toISOString()
+      };
+      // Loop continues to next available provider
+    }
   }
+
+  // 4. Critical Failure: All providers failed
+  throw new ApiError(502, "AI Service Unavailable: All providers failed.", {
+    lastError,
+    attempted: providersToTry
+  });
 }

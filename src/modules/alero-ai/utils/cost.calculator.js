@@ -4,14 +4,14 @@ const MODEL_PRICING = {
   gemini: { input: 0.0000025, output: 0.0000075 },
 };
 
-export function calculateCost({ model, inputTokens, outputTokens }) {
+export function calculateCost({ model, inputTokens = 0, outputTokens = 0 }) {
   const pricing = MODEL_PRICING[model];
   if (!pricing) return 0;
 
-  return Number(
-    (
-      inputTokens * pricing.input +
-      outputTokens * pricing.output
-    ).toFixed(6)
-  );
+  const total =
+    Number(inputTokens) * pricing.input +
+    Number(outputTokens) * pricing.output;
+
+  return Number(total.toFixed(6));
 }
+

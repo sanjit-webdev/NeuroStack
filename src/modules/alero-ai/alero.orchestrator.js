@@ -5,13 +5,15 @@ import routeModel from "./router/model.router.js";
 import { buildPrompt } from "./utils/prompt.builder.js";
 import { runProvider } from "./providers/provider.gateway.js";
 
-import { preProcessMessage } from "./pipeline/preprocess.pipeline.js";
+import { preProcessMessageAndFoundPerfectModel } from "./pipeline/preprocess.pipeline.js";
 import { postProcessResponse } from "./pipeline/response.pipeline.js";
 
 import { estimateTotalTokens } from "./utils/token.estimator.js";
 import { calculateCost } from "./utils/cost.calculator.js";
 
 import { logSuccess, logFailure } from "./analytics/alero.analytics.js";
+import ApiError from "../../utils/ApiError.js";
+
 
 export async function generateAleroResponse({
   user,
@@ -23,29 +25,23 @@ export async function generateAleroResponse({
   let context;
 
   try {
-    /* 0️⃣ Pre-process user input */
-    const safeMessage = preProcessMessage(message);
-
-    const category = classifyMessage(safeMessage);
-    const model = routeModel({ user, message: safeMessage });
+    const preProcessedResult = preProcessMessageAndFoundPerfectModel(message);
 
     const prompt = buildPrompt({
-      message: safeMessage,
+      message: preProcessedResult.processedText,
       history,
-      model,
+      model: preProcessedResult.suggestedModel,
     });
 
     context = {
       user,
-      message: safeMessage,
       history,
-      category,
       model,
       prompt,
     };
 
     /* 1️⃣ Call provider */
-    const providerResult = await runProvider(context);
+    const providerResult = await runProvider(model,context);
 
     /* 2️⃣ Post-process model response */
     const output = postProcessResponse(providerResult.raw);
@@ -76,6 +72,17 @@ export async function generateAleroResponse({
 
     return output;
   } catch (error) {
+
+    if (error instanceof ApiError && error.meta?.failureType === "SAFETY_BLOCK") {
+      await logFailure({
+        context: context ?? { user, message },
+        error,
+        totalLatency: Math.round(performance.now() - startedAt),
+      });
+
+      return error.meta.userFacingMessage;
+    }
+
     await logFailure({
       context: context ?? { user, message },
       error,

@@ -33,7 +33,7 @@ export async function logSuccess({
     responseTokens: tokens.responseTokens,
     totalTokens: tokens.totalTokens,
 
-    requestCostUsd: cost,
+    requestCostUsd: Number(cost ?? 0),
 
     totalLatencyMs: Math.round(totalLatency),
     success: true,
@@ -52,6 +52,14 @@ export async function logFailure({
   totalLatency,
   providerLatency = 0,
 }) {
+  const failureType =
+    error?.meta?.failureType ||
+    (error?.statusCode === 403 ? "SAFETY_BLOCK" : "SYSTEM_ERROR");
+
+  const wasProviderCalled =
+    error?.meta?.wasProviderCalled ??
+    providerLatency > 0;
+
   await aleroAnalyticsQueue.add("log", {
     userId: context.user.id,
     userEmail: context.user.email,
@@ -71,13 +79,21 @@ export async function logFailure({
     responseTokens: 0,
     totalTokens: 0,
 
-    requestCostUsd: 0,
+    // ✅ Cost is ZERO if provider not called
+    requestCostUsd: wasProviderCalled ? 0 : 0,
 
     totalLatencyMs: Math.round(totalLatency),
     success: false,
+
     errorMessage: error.message,
+
+    // 🔍 Analytics signals (very important)
+    failureType,                 // SAFETY_BLOCK | PROVIDER_ERROR | SYSTEM_ERROR
+    wasProviderCalled,            // boolean
+    blockedKeyword: error?.meta?.blockedKeyword ?? null,
 
     ipAddress: context.reqMeta?.ip,
     userAgent: context.reqMeta?.userAgent,
   });
 }
+

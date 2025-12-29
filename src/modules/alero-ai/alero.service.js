@@ -1,17 +1,14 @@
 import { performance } from "node:perf_hooks";
 
 import { buildPrompt } from "./utils/prompt.builder.js";
-import { runProvider } from "./providers/provider.gateway.js";
-
 import { processMessageAndChooseModel } from "./pipeline/preprocess.pipeline.js";
-import { postProcessResponse } from "./pipeline/response.pipeline.js";
+import { generateResponse } from "./pipeline/generateResponse.pipeline.js";
 
 import { estimateTotalTokens } from "./utils/token.estimator.js";
 import { calculateCost } from "./utils/cost.calculator.js";
 
 import { logSuccess, logFailure } from "./analytics/alero.analytics.js";
 import ApiError from "../../utils/ApiError.js";
-
 
 export async function generateAleroResponse({
   user,
@@ -21,57 +18,55 @@ export async function generateAleroResponse({
   const startedAt = performance.now();
 
   let context;
+  let providerResult;
 
   try {
-    const preProcessedResult = processMessageAndChooseModel(message);
+    // Preprocess: Safety check + LLM routing
+    const preProcessedResult = await processMessageAndChooseModel(message);
+    const { processedText, suggestedModel } = preProcessedResult;
 
     const prompt = buildPrompt({
-      message: preProcessedResult.processedText,
+      message: processedText,
       history,
     });
 
-    context = {
-      user,
-      history,
-      prompt,
-    };
+    context = { user, history, prompt };
 
-    /* 1️⃣ Call provider */
-    const providerResult = await runProvider(preProcessedResult.suggestedModel,context);
+    // Main LLM call: safety + voice/tone in one step
+    providerResult = await generateResponse(suggestedModel, prompt);
 
-    /* 2️⃣ Post-process model response */
-    const output = postProcessResponse(providerResult.raw);
-
-    /* 3️⃣ Token estimation */
+    // Token estimation
     const tokens = estimateTotalTokens({
       prompt,
-      response: output,
-      model,
+      response: providerResult,
+      model: suggestedModel,
     });
 
-    /* 4️⃣ Cost calculation */
+    // Cost calculation
     const cost = calculateCost({
-      model,
+      model: suggestedModel,
       promptTokens: tokens.promptTokens,
       responseTokens: tokens.responseTokens,
     });
 
-    /* 5️⃣ Async analytics logging */
+    // Async analytics logging
     await logSuccess({
       context,
-      output,
+      output: providerResult,
       providerLatency: providerResult.latency,
       totalLatency: Math.round(performance.now() - startedAt),
       tokens,
       cost,
     });
 
-    return output;
+    return providerResult;
+
   } catch (error) {
+    const errorContext = context ?? { user, message };
 
     if (error instanceof ApiError && error.meta?.failureType === "SAFETY_BLOCK") {
       await logFailure({
-        context: context ?? { user, message },
+        context: errorContext,
         error,
         totalLatency: Math.round(performance.now() - startedAt),
       });
@@ -80,10 +75,11 @@ export async function generateAleroResponse({
     }
 
     await logFailure({
-      context: context ?? { user, message },
+      context: errorContext,
       error,
       totalLatency: Math.round(performance.now() - startedAt),
     });
+
     throw error;
   }
 }

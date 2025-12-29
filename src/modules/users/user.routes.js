@@ -7,15 +7,19 @@ import {
 } from "./user.controller.js";
 import { registerSchema, loginSchema, refreshSchema } from "./user.validation.js";
 import { validateBody } from "../../middlewares/validate.js";
+import { createRateLimiter } from "../../middlewares/rateLimiter.js";
 
 const router = Router();
 
+const authLimiter = createRateLimiter({ windowMs: 60_000, max: 5 });
+
 // Auth
-router.post("/register", validateBody(registerSchema), register);
-router.post("/login", validateBody(loginSchema), login);
+router.post("/register", authLimiter, validateBody(registerSchema), register);
+router.post("/login", authLimiter, validateBody(loginSchema), login);
 
 // Refresh access token
-router.post("/refresh", validateBody(refreshSchema), refreshToken);
+const refreshLimiter = createRateLimiter({ windowMs: 60_000, max: 20 });
+router.post("/refresh", refreshLimiter, validateBody(refreshSchema), refreshToken);
 
 // Logout (revoke refresh token)
 router.post("/logout", logout);

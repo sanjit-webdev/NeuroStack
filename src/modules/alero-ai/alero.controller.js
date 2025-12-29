@@ -1,4 +1,4 @@
-import { generateAleroResponse } from "./alero.orchestrator.js";
+import { generateAleroResponse } from "./alero.service.js";
 
 export const chat = async (req, res, next) => {
   try {

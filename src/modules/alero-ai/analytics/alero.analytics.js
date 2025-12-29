@@ -67,7 +67,7 @@ export async function logFailure({
 
     requestText: maskPII(context.message),
     requestCategory: context.category,
-    requestLength: context.message.length,
+    requestLength: context?.message?.length,
 
     modelUsed: context.model || "unknown",
     providerLatencyMs: Math.round(providerLatency),

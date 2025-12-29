@@ -23,9 +23,10 @@ const PROVIDERS = {
  * @param {string} params.systemInstruction - The system persona or rules
  * @param {string} params.prompt - The user's specific request
  */
-export async function runProvider({ model, prompt, systemInstruction = ''}) {
+export async function runProvider({ model, prompt, systemPrompt = '' }) {
   // 1. Normalize model selection
   const primary = model?.toUpperCase();
+
   const availableProviders = Object.keys(PROVIDERS);
 
   // Default to GEMINI if model is missing or not found (reliable fallback)
@@ -43,12 +44,13 @@ export async function runProvider({ model, prompt, systemInstruction = ''}) {
     const providerFn = PROVIDERS[providerName];
     const startedAt = performance.now();
 
+
     try {
-      const finalPrompt = systemInstruction
-        ? `Instructions: ${systemInstruction}\n\nUser Message: ${prompt}`
+      const finalPrompt = systemPrompt
+        ? `Instructions: ${systemPrompt}\n\nUser Message: ${prompt}`
         : prompt;
 
-      const text = await providerFn({finalPrompt});
+      const text = await providerFn({ finalPrompt });
 
       return {
         text,

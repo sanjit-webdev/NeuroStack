@@ -1,5 +1,6 @@
 import { runProvider } from "../providers/provider.gateway.js";
 import { buildSystemPrompt } from "../utils/aiFilterInstructions.js";
+import { DEFAULT_MODEL } from "../alero.constants.js";
 import ApiError from "../../../utils/ApiError.js"; // Ensure consistency with your error handling
 
 /**
@@ -11,8 +12,8 @@ export async function postProcessResponse(rawText, options = {}) {
 
   // 2. Call a fast model (like Gemini Flash) to act as a "Filter Layer"
   const aiResult = await runProvider({
-    model: options.model || "gemini-1.5-flash", 
-    message: rawText, // The primary AI's output that needs cleaning
+    model: options.model || DEFAULT_MODEL, 
+    prompt: rawText, // The primary AI's output that needs cleaning
     systemPrompt: systemInstruction,
   });
 

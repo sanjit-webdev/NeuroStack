@@ -5,7 +5,7 @@ import {
   refreshToken,
   logout,
 } from "./user.controller.js";
-import { registerSchema, loginSchema, refreshSchema } from "./user.validation.js";
+import { registerSchema, loginSchema, refreshSchema, logoutSchema } from "./user.validation.js";
 import { validateBody } from "../../middlewares/validate.js";
 import { createRateLimiter } from "../../middlewares/rateLimiter.js";
 
@@ -22,6 +22,6 @@ const refreshLimiter = createRateLimiter({ windowMs: 60_000, max: 20 });
 router.post("/refresh", refreshLimiter, validateBody(refreshSchema), refreshToken);
 
 // Logout (revoke refresh token)
-router.post("/logout", logout);
+router.post("/logout", authLimiter, validateBody(logoutSchema), logout);
 
 export default router;

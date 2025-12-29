@@ -1,7 +1,5 @@
 import { aleroAnalyticsQueue } from "../infra/queues/alero-analytics.queue.js";
 import { maskPII } from "../utils/pii.masker.js";
-import prisma from "../../../../prisma/client.js";
-
 
 /**
  * SUCCESS LOG

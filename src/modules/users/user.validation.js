@@ -41,3 +41,9 @@ export const refreshSchema = Joi.object({
     "string.empty": "Refresh token is required",
   }),
 });
+
+export const logoutSchema = Joi.object({
+  refreshToken: Joi.string().required().messages({
+    "string.empty": "Refresh token is required",
+  }),
+});

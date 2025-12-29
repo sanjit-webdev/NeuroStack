@@ -50,7 +50,7 @@ export async function runProvider({ model, prompt, systemPrompt = '' }) {
         ? `Instructions: ${systemPrompt}\n\nUser Message: ${prompt}`
         : prompt;
 
-      const text = await providerFn({ finalPrompt });
+      const text = await providerFn( finalPrompt );
 
       return {
         text,

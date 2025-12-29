@@ -3,9 +3,11 @@ import { chat } from "./alero.controller.js";
 import { validateBody } from "../../middlewares/validate.js";
 import { chatSchema } from "./alero.validation.js";
 import auth from "../../middlewares/auth.middleware.js";
+import { createRateLimiter } from "../../middlewares/rateLimiter.js";
 
 const router = Router();
 
-router.post("/chat", auth, validateBody(chatSchema), chat);
+const aleroLimiter = createRateLimiter({ windowMs: 60_000, max: 50 });
+router.post("/chat", aleroLimiter, auth, validateBody(chatSchema), chat);
 
 export default router;

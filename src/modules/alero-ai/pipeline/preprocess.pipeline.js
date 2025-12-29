@@ -1,24 +1,23 @@
 import { runProvider } from "../providers/provider.gateway.js";
+import { DEFAULT_MODEL } from "../alero.constants.js";
 import { buildSystemPrompt } from "../utils/aiFilterInstructions.js";
 import ApiError from "../../../utils/ApiError.js";
+
 
 /**
  * Pre-process a message for safety, voice, and routing.
  */
-export async function preProcessMessageAndFoundPerfectModel(message, options = {}) {
+export async function processMessageAndChooseModel(message, options = {}) {
   // 1. Build the prompt (using safety and routing as requested)
   const systemInstruction = buildSystemPrompt(["safety", "routing"]);
 
   // 2. Call the provider
   // Note: We send the instruction as the system prompt and the user message as content
   const aiResult = await runProvider({
-    model: options.model || "gemini-1.5-flash", // Use a fast model for pre-processing
-    message: message, // The user's input
+    model: options?.model || DEFAULT_MODEL, // Use a fast model for pre-processing
+    prompt: message, // The user's input
     systemPrompt: systemInstruction, // The instructions generated
   });
-
-  console.log("aiResult",aiResult);
-  return;
 
   try {
     // 3. Parse the AI response (Since we instructed it to return ONLY JSON)

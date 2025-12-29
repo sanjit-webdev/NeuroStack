@@ -40,7 +40,7 @@ export const loginUser = async ({ email, password }) => {
 
   const { passwordHash, ...userWithoutPassword } = user;
 
-  const accessToken = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: "15m" });
+  const accessToken = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: "1h" });
   const refreshToken = jwt.sign({ id: user.id, email: user.email }, REFRESH_SECRET, { expiresIn: "7d" });
 
   await repo.saveRefreshToken(user.id, refreshToken);
@@ -58,7 +58,7 @@ export const refreshAccessToken = async (refreshToken) => {
     const isValid = await repo.isRefreshTokenValid(payload.id, refreshToken);
     if (!isValid) throw new ApiError(401, "Invalid refresh token");
 
-    const newAccessToken = jwt.sign({ id: payload.id, email: payload.email }, JWT_SECRET, { expiresIn: "15m" });
+    const newAccessToken = jwt.sign({ id: payload.id, email: payload.email }, JWT_SECRET, { expiresIn: "1h" });
     return { accessToken: newAccessToken };
   } catch (err) {
     throw new ApiError(401, "Invalid refresh token");

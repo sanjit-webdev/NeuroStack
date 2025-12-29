@@ -1,11 +1,9 @@
 import { performance } from "node:perf_hooks";
 
-import { classifyMessage } from "./router/message.classifier.js";
-import routeModel from "./router/model.router.js";
 import { buildPrompt } from "./utils/prompt.builder.js";
 import { runProvider } from "./providers/provider.gateway.js";
 
-import { preProcessMessageAndFoundPerfectModel } from "./pipeline/preprocess.pipeline.js";
+import { processMessageAndChooseModel } from "./pipeline/preprocess.pipeline.js";
 import { postProcessResponse } from "./pipeline/response.pipeline.js";
 
 import { estimateTotalTokens } from "./utils/token.estimator.js";
@@ -25,23 +23,21 @@ export async function generateAleroResponse({
   let context;
 
   try {
-    const preProcessedResult = preProcessMessageAndFoundPerfectModel(message);
+    const preProcessedResult = processMessageAndChooseModel(message);
 
     const prompt = buildPrompt({
       message: preProcessedResult.processedText,
       history,
-      model: preProcessedResult.suggestedModel,
     });
 
     context = {
       user,
       history,
-      model,
       prompt,
     };
 
     /* 1️⃣ Call provider */
-    const providerResult = await runProvider(model,context);
+    const providerResult = await runProvider(preProcessedResult.suggestedModel,context);
 
     /* 2️⃣ Post-process model response */
     const output = postProcessResponse(providerResult.raw);

@@ -10,7 +10,6 @@ import aiResponseParser from "../utils/aiResponseParser.js"
  */
 export async function generateResponse(model, userMessage) {
   const systemInstruction = buildSystemPrompt(['voice']);
-
   try {
     const aiResult = await runProvider({
       model: model || DEFAULT_MODEL,

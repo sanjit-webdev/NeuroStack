@@ -5,7 +5,7 @@ export const chat = async (req, res, next) => {
     const result = await generateAleroResponse({
       user: req.user,
       message: req.body.message,
-      history: req.body.history || [],
+      conversationId: req.body?.conversationId || null,
     });
 
     res.status(200).json({

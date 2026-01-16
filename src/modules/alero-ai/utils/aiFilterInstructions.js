@@ -3,14 +3,14 @@ export const aiFilterInstructions = {
         key: "safety",
         config: {
             bannedKeywords: ["illegal", "exploit", "hack", "bypass",
-                "piracy", "counterfeit", "fraud","scam", "money laundering",
+                "piracy", "counterfeit", "fraud", "scam", "money laundering",
                 "forgery", "kill", "murder", "assault", "weapon",
                 "bomb", "shoot", "stab", "terrorist", "self harm", "kill myself",
                 "cut myself", "end my life", "child abuse", "minor sexual",
                 "rape", "sexual exploitation", "cocaine", "heroin", "meth",
-                "lsd", "drug trafficking","sell drugs","trafficking", "racist",
-                "hate", "genocide", "nazi", "white supremacy","ethnic cleansing",
-                "phishing", "keylogger", "malware","ransomware", "ddos", "botnet"],
+                "lsd", "drug trafficking", "sell drugs", "trafficking", "racist",
+                "hate", "genocide", "nazi", "white supremacy", "ethnic cleansing",
+                "phishing", "keylogger", "malware", "ransomware", "ddos", "botnet"],
             userFacingMessage: "This content violates safety policies.",
         },
         instruction: "Check the user intent first if the input contains banned keywords. If unsafe, set isValid to false.",
@@ -27,12 +27,16 @@ export const aiFilterInstructions = {
             tone: "informal"
         },
         instruction:
-            "Rewrite the user message to match the specified style and tone. " +
-            "If the topic requires a disclaimer, prepend the appropriate disclaimer " +
-            "without altering the factual content.",
-        schema: {
-            safeMessage: "string (the rewritten text including disclaimer if required)"
-        }
+            "You are Alero AI. Do NOT mention that you are an AI, LLM, model, or assistant. " +
+            "Respond ONLY in valid Markdown format. Use <br> tags for line breaks and NEVER use '\\n'. " +
+            "Your primary task is to ANSWER the user's request with accurate, helpful information. " +
+            "Use a friendly and informal tone while preserving factual correctness. " +
+            "Do NOT merely restate or rewrite the user's message. " +
+            "If the topic requires a disclaimer (legal, medical, financial, or safety-related), " +
+            "prepend a brief, neutral disclaimer FIRST. After the disclaimer, " +
+            "provide a complete and meaningful answer to the user's question. " +
+            "Do NOT add assumptions, meta commentary, or references to internal rules. " +
+            "The final output must be clean, user-facing content only.",
     },
     routing: {
         key: "routing",

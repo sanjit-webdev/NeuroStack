@@ -3,8 +3,12 @@ import { performance } from "node:perf_hooks";
 import { buildPrompt } from "./utils/prompt.builder.js";
 import { processMessageAndChooseModel } from "./pipeline/preprocess.pipeline.js";
 import { generateResponse } from "./pipeline/generateResponse.pipeline.js";
+import { handleUserMemory } from "./memory/userMemory.service.js";
+import { maybeCreateConversationSnapshot } from "./memory/conversationSnapshot.service.js";
+
 
 import {
+  existConversation,
   createConversation,
   createMessage,
   updateMessage,
@@ -13,62 +17,65 @@ import {
 
 import { calculateCost } from "./utils/cost.calculator.js";
 import ApiError from "../../utils/ApiError.js";
-import { AiProvider } from "../../../prisma/generated/client/client.js";
+import { AiProvider, FailureType } from "../../../prisma/generated/client/client.js";
 
 export async function generateAleroResponse({
   user,
   message,
-  history = [],
+  conversationId,
 }) {
   const startedAt = performance.now();
-
-  let conversation;
   let userMessage;
   let assistantMessage;
-  let tokenUsedForRequest = 0;
-  let tokenUsedForResponse = 0;
-  let totalTokenUsage = 0;
-  let modelUsedForChat;
+
+  let promptTokens = 0;
+  let responseTokens = 0;
+  let totalTokens = 0;
+
+  let modelUsed = "UNKNOWN";
+  let provider = AiProvider.GEMINI;
 
   try {
-    conversation = await createConversation({
-      userId: user.id,
-      title: "untitled",
-    });
+
+    if (!conversationId || !(await existConversation(conversationId))) {
+      let conversation = await createConversation({
+        userId: user.id,
+        title: "untitled",
+      });
+      conversationId = conversation.id;
+    }
 
     userMessage = await createMessage({
-      conversationId: conversation.id,
+      conversationId,
       role: "USER",
       content: message,
     });
 
     assistantMessage = await createMessage({
-      conversationId: conversation.id,
+      conversationId,
       role: "ASSISTANT",
       content: "",
       success: false,
     });
 
-    const preProcessedResult =
-      await processMessageAndChooseModel(message);
-
     const {
       processedText,
       suggestedModel,
       requestTokenUsage,
-    } = preProcessedResult;
+    } = await processMessageAndChooseModel(message);
 
     if (requestTokenUsage) {
-      tokenUsedForRequest += requestTokenUsage.promptTokenCount || 0;
-      tokenUsedForResponse +=
-        (requestTokenUsage.candidatesTokenCount || 0) +
-        (requestTokenUsage.thoughtsTokenCount || 0);
-      totalTokenUsage += requestTokenUsage.totalTokenCount || 0;
+      promptTokens += requestTokenUsage.promptTokenCount ?? 0;
+      responseTokens +=
+        (requestTokenUsage.candidatesTokenCount ?? 0) +
+        (requestTokenUsage.thoughtsTokenCount ?? 0);
+      totalTokens += requestTokenUsage.totalTokenCount ?? 0;
     }
 
-    const prompt = buildPrompt({
+    const prompt = await buildPrompt({
       message: processedText,
-      history,
+      userId : user.id,
+      conversationId
     });
 
     const providerResult = await generateResponse(
@@ -78,73 +85,94 @@ export async function generateAleroResponse({
 
     const {
       responseMessage,
-      modelUsed,
+      modelUsed: resolvedModel,
       responseTokenUsage,
     } = providerResult;
 
-    modelUsedForChat = modelUsed;
+    modelUsed = resolvedModel;
 
     if (responseTokenUsage) {
-      tokenUsedForRequest += responseTokenUsage.promptTokenCount || 0;
-      tokenUsedForResponse +=
-        (responseTokenUsage.candidatesTokenCount || 0) +
-        (responseTokenUsage.thoughtsTokenCount || 0);
-      totalTokenUsage += responseTokenUsage.totalTokenCount || 0;
+      promptTokens += responseTokenUsage.promptTokenCount ?? 0;
+      responseTokens +=
+        (responseTokenUsage.candidatesTokenCount ?? 0) +
+        (responseTokenUsage.thoughtsTokenCount ?? 0);
+      totalTokens += responseTokenUsage.totalTokenCount ?? 0;
     }
+
+    const latencyMs = Math.round(performance.now() - startedAt);
 
     await updateMessage(assistantMessage.id, {
       content: responseMessage,
-      provider: AiProvider.GEMINI,
+      provider,
       modelUsed,
+      latencyMs,
       success: true,
     });
 
-    const totalLatency = Math.round(performance.now() - startedAt);
-    const totalCost = calculateCost(
-      "gemini",
-      tokenUsedForRequest,
-      tokenUsedForResponse
+    const costUsd = calculateCost(
+      provider.toLowerCase(),
+      promptTokens,
+      responseTokens
     );
 
     await createUsageLog({
       messageId: assistantMessage.id,
-      provider: AiProvider.GEMINI,
+      provider,
       modelUsed,
-      promptTokens: tokenUsedForRequest,
-      responseTokens: tokenUsedForResponse,
-      providerLatency: totalLatency,
-      totalTokens: totalTokenUsage,
-      costUsd: totalCost,
+      providerLatency: latencyMs,
+      promptTokens,
+      responseTokens,
+      totalTokens,
+      costUsd,
+      wasBlocked: false,
     });
+
+    handleUserMemory({
+      user,
+      userMessage,
+      assistantMessage,
+    }).catch(console.error);
+
+    maybeCreateConversationSnapshot({
+      conversationId,
+    }).catch(console.error);
 
     return responseMessage;
   } catch (error) {
-    console.log(error)
-    const totalLatency = Math.round(performance.now() - startedAt);
+    const latencyMs = Math.round(performance.now() - startedAt);
 
     if (assistantMessage) {
       await updateMessage(assistantMessage.id, {
         success: false,
-        errorMessage: error.message,
+        latencyMs,
+        errorMessage:
+          error instanceof Error ? error.message : "Unknown error",
         content: "The assistant could not generate a response.",
       });
 
+      console.log("assistantMessage.id",assistantMessage.id)
+      
+
       await createUsageLog({
         messageId: assistantMessage.id,
-        provider: AiProvider.GEMINI,
-        modelUsed: modelUsedForChat ?? "UNKNOWN",
-        providerLatency: totalLatency,
+        provider,
+        modelUsed,
+        providerLatency: latencyMs,
         promptTokens: 0,
         responseTokens: 0,
         totalTokens: 0,
         costUsd: 0,
-        failureType: error.meta?.failureType ?? "INTERNAL",
+        wasBlocked: true,
+        failureType:
+          error instanceof ApiError
+            ? error.meta?.failureType ?? FailureType.INTERNAL
+            : FailureType.INTERNAL,
       });
     }
 
     if (
       error instanceof ApiError &&
-      error.meta?.failureType === "SAFETY"
+      error.meta?.failureType === FailureType.SAFETY
     ) {
       return error.meta.userFacingMessage;
     }

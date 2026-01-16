@@ -69,9 +69,6 @@ export async function runProvider({ model, prompt, systemPrompt = '' }) {
     }
   }
 
-  console.log("providersToTry", providersToTry);
-  return;
-
   // 4. Critical Failure: All providers failed
   throw new ApiError(502, "AI Service Unavailable: All providers failed.", {
     lastError,

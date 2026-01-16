@@ -12,17 +12,18 @@ datasource db {
 //////////////////////
 
 model User {
-  id            String         @id @default(uuid())
-  email         String         @unique
+  id            String  @id @default(uuid())
+  email         String  @unique
   passwordHash  String
-  refCode       String         @unique
-  sponsorUserId String?        @db.Uuid
+  refCode       String  @unique
+  sponsorUserId String? @db.Uuid
 
+  userMemory    UserMemory[]
   refreshTokens RefreshToken[]
   conversations Conversation[]
 
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model RefreshToken {
@@ -41,14 +42,15 @@ model RefreshToken {
 //////////////////////
 
 model Conversation {
-  id        String   @id @default(uuid())
-  userId    String
-  title     String?
+  id     String  @id @default(uuid())
+  userId String
+  title  String?
 
-  messages  Message[]
+  messages Message[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt           DateTime                      @default(now())
+  updatedAt           DateTime                      @updatedAt
+  ConversationContext ConversationContextSnapshot[]
 
   user User @relation(fields: [userId], references: [id])
 
@@ -65,16 +67,16 @@ model Message {
   role           MessageRole
   content        String
 
-  modelUsed      String?
-  provider       AiProvider?
-  latencyMs      Int?
-  success        Boolean     @default(true)
-  errorMessage   String?
+  modelUsed    String?
+  provider     AiProvider?
+  latencyMs    Int?
+  success      Boolean     @default(true)
+  errorMessage String?
 
-  attachments    Attachment[]
-  usage          UsageLog?
+  attachments Attachment[]
+  usage       UsageLog?
 
-  createdAt      DateTime    @default(now())
+  createdAt DateTime @default(now())
 
   conversation Conversation @relation(fields: [conversationId], references: [id])
 
@@ -100,20 +102,20 @@ enum AiProvider {
 //////////////////////
 
 model Attachment {
-  id          String   @id @default(uuid())
-  messageId   String
+  id        String @id @default(uuid())
+  messageId String
 
-  fileName    String
-  fileType    String
-  fileSize    Int
-  storageUrl  String
+  fileName   String
+  fileType   String
+  fileSize   Int
+  storageUrl String
 
-  extracted   Boolean  @default(false)
+  extracted Boolean @default(false)
 
-  createdAt   DateTime @default(now())
+  createdAt DateTime @default(now())
 
-  message     Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  embedding   Embedding[]
+  message   Message     @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  embedding Embedding[]
 
   @@index([messageId])
 }
@@ -123,24 +125,24 @@ model Attachment {
 //////////////////////
 
 model UsageLog {
-  id               String   @id @default(uuid())
-  messageId        String   @unique
+  id        String @id @default(uuid())
+  messageId String @unique
 
-  modelUsed        String
-  provider         AiProvider
-  providerLatency  Int
+  modelUsed       String
+  provider        AiProvider
+  providerLatency Int
 
-  promptTokens     Int
-  responseTokens   Int
-  totalTokens      Int
+  promptTokens   Int
+  responseTokens Int
+  totalTokens    Int
 
-  costUsd          Decimal  @db.Decimal(10,6)
+  costUsd Decimal @db.Decimal(10, 6)
 
-  wasBlocked       Boolean  @default(false)
-  failureType      FailureType?
-  blockedKeyword   String?
+  wasBlocked     Boolean      @default(false)
+  failureType    FailureType?
+  blockedKeyword String?
 
-  createdAt        DateTime @default(now())
+  createdAt DateTime @default(now())
 
   message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
 
@@ -161,15 +163,51 @@ enum FailureType {
 //////////////////////
 
 model Embedding {
-  id           String   @id @default(uuid())
+  id           String @id @default(uuid())
   attachmentId String
 
-  modelUsed    String
-  vector       Bytes
+  modelUsed String
+  vector    Bytes
 
-  createdAt    DateTime @default(now())
+  createdAt DateTime @default(now())
 
   attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
 
   @@index([attachmentId])
+}
+
+model UserMemory {
+  id     String @id @default(uuid())
+  userId String
+
+  key        String // e.g. "name", "profession", "preferred_tone"
+  value      String // e.g. "Heena", "Developer", "informal"
+  source     String? // "explicit", "inferred", "profile"
+  confidence Float? // 0.0 – 1.0
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([userId])
+}
+
+model ConversationContextSnapshot {
+  id             String @id @default(uuid())
+  conversationId String
+
+  fromMessageNo Int
+  toMessageNo   Int
+
+  summary    String // cumulative context up to this point
+  tokenCount Int?
+
+  createdAt DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, toMessageNo])
+  @@index([conversationId])
 }

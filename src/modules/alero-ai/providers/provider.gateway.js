@@ -50,10 +50,10 @@ export async function runProvider({ model, prompt, systemPrompt = '' }) {
         ? `Instructions: ${systemPrompt}\n\nUser Message: ${prompt}`
         : prompt;
 
-      const text = await providerFn( finalPrompt );
+      const response = await providerFn(finalPrompt);
 
       return {
-        text,
+        response,
         latency: Math.round(performance.now() - startedAt),
         provider: providerName,
       };
@@ -68,6 +68,9 @@ export async function runProvider({ model, prompt, systemPrompt = '' }) {
       // Loop continues to next available provider
     }
   }
+
+  console.log("providersToTry", providersToTry);
+  return;
 
   // 4. Critical Failure: All providers failed
   throw new ApiError(502, "AI Service Unavailable: All providers failed.", {

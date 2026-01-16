@@ -7,15 +7,22 @@ datasource db {
   provider = "postgresql"
 }
 
+//////////////////////
+// USER & AUTH
+//////////////////////
+
 model User {
   id            String         @id @default(uuid())
   email         String         @unique
   passwordHash  String
   refCode       String         @unique
   sponsorUserId String?        @db.Uuid
-  refreshTokens RefreshToken[] // relation
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+
+  refreshTokens RefreshToken[]
+  conversations Conversation[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }
 
 model RefreshToken {
@@ -23,49 +30,146 @@ model RefreshToken {
   userId    String
   token     String   @unique
   createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
 
-
-model AleroChatLog {
-  id                String   @id @default(uuid())
-
-  userId            String
-  userEmail         String?
-  userTier          String
-
-  requestText       String
-  requestCategory   String?
-  requestLength     Int
-
-  modelUsed         String
-  providerLatencyMs Int
-
-  responseText      String
-  responseLength    Int
-
-  totalLatencyMs    Int
-  success           Boolean
-  errorMessage      String?
-
-  failureType       String?  // SAFETY_BLOCK | PROVIDER_ERROR | TIMEOUT | INTERNAL
-  wasProviderCalled Boolean  @default(false)
-  blockedKeyword    String?
-
-  ipAddress         String?
-  userAgent         String?
-
-  promptTokens      Int
-  responseTokens    Int
-  totalTokens       Int
-
-  requestCostUsd    Decimal  @db.Decimal(10,6)
-
-  createdAt         DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+//////////////////////
+// CONVERSATION
+//////////////////////
+
+model Conversation {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String?
+
+  messages  Message[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+//////////////////////
+// MESSAGE
+//////////////////////
+
+model Message {
+  id             String      @id @default(uuid())
+  conversationId String
+  role           MessageRole
+  content        String
+
+  modelUsed      String?
+  provider       AiProvider?
+  latencyMs      Int?
+  success        Boolean     @default(true)
+  errorMessage   String?
+
+  attachments    Attachment[]
+  usage          UsageLog?
+
+  createdAt      DateTime    @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+
+  @@index([conversationId])
+  @@index([role])
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+  TOOL
+}
+
+enum AiProvider {
+  OPENAI
+  GEMINI
+  CLAUDE
+}
+
+//////////////////////
+// FILE / MEDIA (RAG ENTRY)
+//////////////////////
+
+model Attachment {
+  id          String   @id @default(uuid())
+  messageId   String
+
+  fileName    String
+  fileType    String
+  fileSize    Int
+  storageUrl  String
+
+  extracted   Boolean  @default(false)
+
+  createdAt   DateTime @default(now())
+
+  message     Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  embedding   Embedding[]
+
+  @@index([messageId])
+}
+
+//////////////////////
+// USAGE / COST LOG
+//////////////////////
+
+model UsageLog {
+  id               String   @id @default(uuid())
+  messageId        String   @unique
+
+  modelUsed        String
+  provider         AiProvider
+  providerLatency  Int
+
+  promptTokens     Int
+  responseTokens   Int
+  totalTokens      Int
+
+  costUsd          Decimal  @db.Decimal(10,6)
+
+  wasBlocked       Boolean  @default(false)
+  failureType      FailureType?
+  blockedKeyword   String?
+
+  createdAt        DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([provider])
   @@index([modelUsed])
   @@index([createdAt])
-  @@index([success])
-  @@index([failureType])
+}
+
+enum FailureType {
+  SAFETY
+  PROVIDER
+  TIMEOUT
+  INTERNAL
+}
+
+//////////////////////
+// OPTIONAL (RAG READY – FUTURE)
+//////////////////////
+
+model Embedding {
+  id           String   @id @default(uuid())
+  attachmentId String
+
+  modelUsed    String
+  vector       Bytes
+
+  createdAt    DateTime @default(now())
+
+  attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+
+  @@index([attachmentId])
 }

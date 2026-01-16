@@ -4,11 +4,16 @@ import { buildPrompt } from "./utils/prompt.builder.js";
 import { processMessageAndChooseModel } from "./pipeline/preprocess.pipeline.js";
 import { generateResponse } from "./pipeline/generateResponse.pipeline.js";
 
-import { estimateTotalTokens } from "./utils/token.estimator.js";
-import { calculateCost } from "./utils/cost.calculator.js";
+import {
+  createConversation,
+  createMessage,
+  updateMessage,
+  createUsageLog,
+} from "./alero.repository.js";
 
-import { logSuccess, logFailure } from "./analytics/alero.analytics.js";
+import { calculateCost } from "./utils/cost.calculator.js";
 import ApiError from "../../utils/ApiError.js";
+import { AiProvider } from "../../../prisma/generated/client/client.js";
 
 export async function generateAleroResponse({
   user,
@@ -17,68 +22,132 @@ export async function generateAleroResponse({
 }) {
   const startedAt = performance.now();
 
-  let context;
-  let providerResult;
+  let conversation;
+  let userMessage;
+  let assistantMessage;
+  let tokenUsedForRequest = 0;
+  let tokenUsedForResponse = 0;
+  let totalTokenUsage = 0;
+  let modelUsedForChat;
 
   try {
-    // Preprocess: Safety check + LLM routing
-    const preProcessedResult = await processMessageAndChooseModel(message);
-    const { processedText, suggestedModel } = preProcessedResult;
+    conversation = await createConversation({
+      userId: user.id,
+      title: "untitled",
+    });
+
+    userMessage = await createMessage({
+      conversationId: conversation.id,
+      role: "USER",
+      content: message,
+    });
+
+    assistantMessage = await createMessage({
+      conversationId: conversation.id,
+      role: "ASSISTANT",
+      content: "",
+      success: false,
+    });
+
+    const preProcessedResult =
+      await processMessageAndChooseModel(message);
+
+    const {
+      processedText,
+      suggestedModel,
+      requestTokenUsage,
+    } = preProcessedResult;
+
+    if (requestTokenUsage) {
+      tokenUsedForRequest += requestTokenUsage.promptTokenCount || 0;
+      tokenUsedForResponse +=
+        (requestTokenUsage.candidatesTokenCount || 0) +
+        (requestTokenUsage.thoughtsTokenCount || 0);
+      totalTokenUsage += requestTokenUsage.totalTokenCount || 0;
+    }
 
     const prompt = buildPrompt({
       message: processedText,
       history,
     });
 
-    context = { user, history, prompt };
+    const providerResult = await generateResponse(
+      suggestedModel,
+      prompt
+    );
 
-    // Main LLM call: safety + voice/tone in one step
-    providerResult = await generateResponse(suggestedModel, prompt);
+    const {
+      responseMessage,
+      modelUsed,
+      responseTokenUsage,
+    } = providerResult;
 
-    // Token estimation
-    const tokens = estimateTotalTokens({
-      prompt,
-      response: providerResult,
-      model: suggestedModel,
-    });
+    modelUsedForChat = modelUsed;
 
-    // Cost calculation
-    const cost = calculateCost({
-      model: suggestedModel,
-      promptTokens: tokens.promptTokens,
-      responseTokens: tokens.responseTokens,
-    });
-
-    // Async analytics logging
-    await logSuccess({
-      context,
-      output: providerResult,
-      providerLatency: providerResult.latency,
-      totalLatency: Math.round(performance.now() - startedAt),
-      tokens,
-      cost,
-    });
-
-    return providerResult;
-
-  } catch (error) {
-    const errorContext = context ?? { user, message };
-
-    if (error instanceof ApiError && error.meta?.failureType === "SAFETY_BLOCK") {
-      await logFailure({
-        context: errorContext,
-        error,
-        totalLatency: Math.round(performance.now() - startedAt),
-      });
-
-      return error.meta.userFacingMessage;
+    if (responseTokenUsage) {
+      tokenUsedForRequest += responseTokenUsage.promptTokenCount || 0;
+      tokenUsedForResponse +=
+        (responseTokenUsage.candidatesTokenCount || 0) +
+        (responseTokenUsage.thoughtsTokenCount || 0);
+      totalTokenUsage += responseTokenUsage.totalTokenCount || 0;
     }
 
-    await logFailure({
-      context: errorContext,
-      error,
-      totalLatency: Math.round(performance.now() - startedAt),
+    await updateMessage(assistantMessage.id, {
+      content: responseMessage,
+      provider: AiProvider.GEMINI,
+      modelUsed,
+      success: true,
     });
+
+    const totalLatency = Math.round(performance.now() - startedAt);
+    const totalCost = calculateCost(
+      "gemini",
+      tokenUsedForRequest,
+      tokenUsedForResponse
+    );
+
+    await createUsageLog({
+      messageId: assistantMessage.id,
+      provider: AiProvider.GEMINI,
+      modelUsed,
+      promptTokens: tokenUsedForRequest,
+      responseTokens: tokenUsedForResponse,
+      providerLatency: totalLatency,
+      totalTokens: totalTokenUsage,
+      costUsd: totalCost,
+    });
+
+    return responseMessage;
+  } catch (error) {
+    console.log(error)
+    const totalLatency = Math.round(performance.now() - startedAt);
+
+    if (assistantMessage) {
+      await updateMessage(assistantMessage.id, {
+        success: false,
+        errorMessage: error.message,
+        content: "The assistant could not generate a response.",
+      });
+
+      await createUsageLog({
+        messageId: assistantMessage.id,
+        provider: AiProvider.GEMINI,
+        modelUsed: modelUsedForChat ?? "UNKNOWN",
+        providerLatency: totalLatency,
+        promptTokens: 0,
+        responseTokens: 0,
+        totalTokens: 0,
+        costUsd: 0,
+        failureType: error.meta?.failureType ?? "INTERNAL",
+      });
+    }
+
+    if (
+      error instanceof ApiError &&
+      error.meta?.failureType === "SAFETY"
+    ) {
+      return error.meta.userFacingMessage;
+    }
 
     throw error;
   }

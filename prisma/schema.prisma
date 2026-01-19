@@ -76,12 +76,21 @@ model Message {
   attachments Attachment[]
   usage       UsageLog?
 
-  createdAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  summary     MessageSummary[]
 
   conversation Conversation @relation(fields: [conversationId], references: [id])
 
   @@index([conversationId])
   @@index([role])
+}
+
+model MessageSummary {
+  id        String   @id @default(uuid())
+  messageId String   @unique
+  summary   String
+  createdAt DateTime @default(now())
+  Message   Message @relation(fields: [messageId], references: [id])
 }
 
 enum MessageRole {
@@ -138,6 +147,7 @@ model UsageLog {
 
   costUsd Decimal @db.Decimal(10, 6)
 
+  status         Boolean      
   wasBlocked     Boolean      @default(false)
   failureType    FailureType?
   blockedKeyword String?

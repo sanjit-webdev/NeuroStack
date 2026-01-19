@@ -2,7 +2,7 @@ import "dotenv/config";
 
 import { Worker } from "bullmq";
 import { redis } from "../redis.client.js";
-import prisma from "../../../../../prisma/client.js";
+import { createUsageLog } from "../../alero.repository.js"
 import logger from "../../../../config/logger.js";
 
 logger.info("Alero Analytics Worker starting");
@@ -17,9 +17,7 @@ const worker = new Worker(
         model: job.data.modelUsed,
       });
 
-      await prisma.aleroChatLog.create({
-        data: job.data,
-      });
+      await createUsageLog(job.data);
 
       logger.info("Analytics job completed", {
         jobId: job.id,

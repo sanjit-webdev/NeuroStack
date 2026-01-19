@@ -71,6 +71,51 @@ export const getMessagesByRange = (
   });
 };
 
+
+
+export const createSummeryMessage = (data, tx = prisma) => {
+  const { messageId, summary } = data;
+  return tx.messageSummary.upsert({
+    where: { messageId },
+    update: { summary },
+    create: {
+      messageId,
+      summary,
+    },
+  });
+};
+
+export const getSummaryMessages = (
+  { conversationId },
+  tx = prisma
+) => {
+  return tx.message.findMany({
+    where: {
+      conversationId,
+      role: "ASSISTANT",
+      summary: {
+        some: {},
+      },
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+    take: 5,
+    select: {
+      id: true,
+      summary: {
+        select: {
+          summary: true,
+          createdAt: true,
+        },
+      },
+    },
+  });
+};
+
+
+
+
 //////////////////////
 // USAGE / COST LOG
 //////////////////////
@@ -79,8 +124,13 @@ export const getMessagesByRange = (
  * Create a usage log (ALWAYS linked to ASSISTANT message)
  */
 export const createUsageLog = (data, tx = prisma) => {
-  return tx.usageLog.create({ data });
+  return tx.usageLog.upsert({
+    where: { messageId: data.messageId },
+    update: data,
+    create: data,
+  });
 };
+
 
 //////////////////////
 // USER MEMORY
@@ -150,4 +200,28 @@ export const createConversationContextSnapshot = (
   tx = prisma
 ) => {
   return tx.conversationContextSnapshot.create({ data });
+};
+
+
+
+export const conversationWithLastTwoMessages = (conversationId, userId, tx = prisma) => {
+  return tx.conversation.findFirst({
+    where: {
+      id: conversationId,
+      userId: userId,
+    },
+    include: {
+      messages: {
+        orderBy: {
+          createdAt: "desc", // latest messages first
+        },
+        take: 2, // get only last 2 messages
+        select: {
+          id: true,
+          role: true,
+          content: true,
+        },
+      },
+    },
+  });
 };

@@ -10,7 +10,8 @@ export const chat = async (req, res, next) => {
 
     res.status(200).json({
       assistant: "Alero",
-      answer: result,
+      answer: result.aiResponse,
+      conversationId : result.conversationId
     });
   } catch (err) {
     next(err);

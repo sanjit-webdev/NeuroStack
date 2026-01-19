@@ -1,6 +1,6 @@
 import {
   countMessages,
-  getMessagesByRange,
+  getSummaryMessages,
   getLatestConversationSnapshot,
   createConversationContextSnapshot,
 } from "../alero.repository.js";
@@ -11,15 +11,17 @@ export async function maybeCreateConversationSnapshot({ conversationId }) {
 
   console.log("messageCount",messageCount)
 
-//   if (messageCount % 10 !== 0) return;
+  // if (messageCount % 10 !== 0) return;
 
-  const lastMessages = await getMessagesByRange(conversationId,0, 10);
+  const summaryMessages =  await getSummaryMessages({conversationId})
   const previousSnapshot = await getLatestConversationSnapshot(conversationId);
 
-  const summary = await summarizeConversation({
+  const summary = summarizeConversation({
     previousSummary: previousSnapshot?.summary,
-    messages: lastMessages,
+    summaryMessages,
   });
+
+  console.log("summary",summary);
 
   await createConversationContextSnapshot({
     conversationId,

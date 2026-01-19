@@ -56,9 +56,27 @@ export const aiFilterInstructions = {
         schema: {
             modelRoute: "GPT4 | CLAUDE | GEMINI",
         },
+    },
+    summary: {
+        key: "conversation_summary",
+        instruction: `
+            Summarize the last user–assistant exchange.
+
+            Rules:
+            - Capture the user's intent and the assistant's response.
+            - Be factual and concise.
+            - Do not add new information.
+            - Exclude greetings and filler text.
+
+            Length:
+            - 1–2 sentences, max 40 words.
+
+            Output:
+            - Return only the summary text.
+            `,
     }
 };
-export function buildSystemPrompt(keys = ["safety", "voice", "routing"]) {
+export function buildSystemPrompt(keys = ["safety", "voice", "routing", "summary"]) {
     return keys
         .map((key) => {
             const section = aiFilterInstructions[key];

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "workers": "node src/modules/alero-ai/infra/workers/index.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.2.0",

@@ -5,6 +5,12 @@ import { processMessageAndChooseModel } from "./pipeline/preprocess.pipeline.js"
 import { generateResponse } from "./pipeline/generateResponse.pipeline.js";
 import { handleUserMemory } from "./memory/userMemory.service.js";
 import { maybeCreateConversationSnapshot } from "./memory/conversationSnapshot.service.js";
+import { logUserUsage } from "./analytics/alero.analytics.js";
+import { GenerateSummery, enqueueConversationSnapshot } from "./memory/alero.summary.js";
+import { getSummaryMessages } from "./alero.repository.js";
+
+
+
 
 
 import {
@@ -74,7 +80,7 @@ export async function generateAleroResponse({
 
     const prompt = await buildPrompt({
       message: processedText,
-      userId : user.id,
+      userId: user.id,
       conversationId
     });
 
@@ -115,7 +121,7 @@ export async function generateAleroResponse({
       responseTokens
     );
 
-    await createUsageLog({
+    logUserUsage({
       messageId: assistantMessage.id,
       provider,
       modelUsed,
@@ -124,8 +130,13 @@ export async function generateAleroResponse({
       responseTokens,
       totalTokens,
       costUsd,
+      status: true,
       wasBlocked: false,
-    });
+    })
+
+    GenerateSummery({userId : user.id, messageId: assistantMessage.id, conversationId});
+
+    // below these two will be process on queue
 
     handleUserMemory({
       user,
@@ -133,11 +144,9 @@ export async function generateAleroResponse({
       assistantMessage,
     }).catch(console.error);
 
-    maybeCreateConversationSnapshot({
-      conversationId,
-    }).catch(console.error);
+    enqueueConversationSnapshot(conversationId)
 
-    return responseMessage;
+    return {aiResponse : responseMessage, conversationId};
   } catch (error) {
     const latencyMs = Math.round(performance.now() - startedAt);
 
@@ -150,10 +159,9 @@ export async function generateAleroResponse({
         content: "The assistant could not generate a response.",
       });
 
-      console.log("assistantMessage.id",assistantMessage.id)
-      
+      console.log("assistantMessage.id", assistantMessage.id)
 
-      await createUsageLog({
+      logUserUsage({
         messageId: assistantMessage.id,
         provider,
         modelUsed,
@@ -162,12 +170,13 @@ export async function generateAleroResponse({
         responseTokens: 0,
         totalTokens: 0,
         costUsd: 0,
+        status: false,
         wasBlocked: true,
         failureType:
           error instanceof ApiError
             ? error.meta?.failureType ?? FailureType.INTERNAL
             : FailureType.INTERNAL,
-      });
+      })
     }
 
     if (

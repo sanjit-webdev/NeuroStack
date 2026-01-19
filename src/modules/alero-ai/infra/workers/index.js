@@ -1,0 +1,6 @@
+import "dotenv/config";
+
+// Import ALL workers
+import "./alero-analytics.worker.js";
+import "./alero-last-conversation-summary.worker.js";
+import "./alero-conversation-snapshot.worker.js";

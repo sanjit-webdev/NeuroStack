@@ -2,6 +2,8 @@ import "dotenv/config";
 import { Worker } from "bullmq";
 import { redis } from "../redis.client.js";
 import logger from "../../../../config/logger.js";
+import { buildSummaryMessages } from "../../utils/helper.js";
+
 
 import {
   countMessages,
@@ -22,23 +24,24 @@ const worker = new Worker(
     try {
       const messageCount = await countMessages(conversationId);
 
-    logger.info("Conversation Snapshot messageCount",messageCount);
+      logger.info("Conversation Snapshot messageCount", messageCount);
 
       // Guard: snapshot every 10 messages
       if (messageCount % 10 !== 0) {
         logger.info("Snapshot skipped", { conversationId, messageCount });
         return;
       }
-      
 
       const summaryMessages = await getSummaryMessages({ conversationId });
-      const previousSnapshot =
-        await getLatestConversationSnapshot(conversationId);
+      // const previousSnapshot =
+      //   await getLatestConversationSnapshot(conversationId);
 
-      const summary = summarizeConversation({
-        previousSummary: previousSnapshot?.summary,
-        summaryMessages,
-      });
+      // const summary = summarizeConversation({
+      //   previousSummary: previousSnapshot?.summary,
+      //   summaryMessages,
+      // });
+
+      const summary = buildSummaryMessages(summaryMessages);
 
       await createConversationContextSnapshot({
         conversationId,

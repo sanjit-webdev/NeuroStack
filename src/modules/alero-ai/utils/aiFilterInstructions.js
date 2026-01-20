@@ -51,10 +51,10 @@ export const aiFilterInstructions = {
             If the request matches multiple categories or is unclear, default to GPT4.
 
             Return only one of the following values:
-            GPT4 | CLAUDE | GEMINI
+            CHATGPT | CLAUDE | GEMINI
         `,
         schema: {
-            modelRoute: "GPT4 | CLAUDE | GEMINI",
+            modelRoute: "CHATGPT | CLAUDE | GEMINI",
         },
     },
     summary: {
@@ -69,14 +69,42 @@ export const aiFilterInstructions = {
             - Exclude greetings and filler text.
 
             Length:
-            - 1–2 sentences, max 40 words.
+            - 1 sentences, max 20 words.
 
             Output:
             - Return only the summary text.
             `,
+    },
+    memory: {
+        key: "user_memory_extraction",
+        instruction: `
+            Extract only long-term user information worth remembering.
+
+            Allowed types:
+            - preference
+            - profile
+            - constraint
+            - habit
+            - goal
+
+            Rules:
+            - Ignore temporary or conversational details
+            - Do not infer or guess
+            - Extract only explicit facts
+
+            Output:
+            - Return JSON only
+            - Follow this schema exactly:
+
+            {
+            "memories": [
+                { "type": string, "key": string, "value": string, "confidence": float }
+            ]
+            }
+        `,
     }
 };
-export function buildSystemPrompt(keys = ["safety", "voice", "routing", "summary"]) {
+export function buildSystemPrompt(keys = ["safety", "voice", "routing", "summary", "memory"]) {
     return keys
         .map((key) => {
             const section = aiFilterInstructions[key];

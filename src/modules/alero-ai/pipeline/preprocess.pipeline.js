@@ -1,5 +1,5 @@
 import { runProvider } from "../providers/provider.gateway.js";
-import { DEFAULT_MODEL } from "../alero.constants.js";
+import { ROUTES, MODEL_TYPE } from "../alero.constants.js";
 import { buildSystemPrompt } from "../utils/aiFilterInstructions.js";
 import ApiError from "../../../utils/ApiError.js";
 import aiResponseParser from "../utils/aiResponseParser.js";
@@ -7,54 +7,47 @@ import aiResponseParser from "../utils/aiResponseParser.js";
 /**
  * Pre-process a message for safety, voice, and routing.
  */
-export async function processMessageAndChooseModel(message, options = {}) {
+export async function processMessageAndChooseModel(message) {
+  // 1. Build the routing/safety instructions
   const systemInstruction = buildSystemPrompt(["safety", "routing"]);
 
   try {
+    // 2. Call Gemini-3-Flash (Mini) for fast, cheap preprocessing
     const aiResult = await runProvider({
-      model: options?.model || DEFAULT_MODEL,
+      provider: ROUTES.CHATGPT,
+      model: MODEL_TYPE.MINI,
       prompt: message,
       systemPrompt: systemInstruction,
     });
 
+    return;
 
-    const parsedText =
-      aiResult?.response?.candidates?.[0]?.content?.parts?.[0]?.text;
+    // 3. Extract text from the standardized result object
+    const parsedText = aiResult.text;
     const result = aiResponseParser.parseGeminiJson(parsedText);
 
-    console.log("preprocess result ",parsedText)
-
-
+    console.log("[Pre-process] Raw AI Output:", parsedText);
 
     if (result.isValid === false) {
       throw new ApiError(403, "Request blocked by safety policy", {
         failureType: "SAFETY",
-        blockedReason: "BANNED_KEYWORD",
-        blockedKeyword: result.word,
-        userFacingMessage:
-          result.validationMessage || "I’m unable to assist with that request.",
-        modelUsed: "safety-layer",
-        wasProviderCalled: true,
+        userFacingMessage: result.validationMessage || "I’m unable to assist with that request.",
       });
     }
 
     return {
       processedText: result.safeMessage || message,
-      suggestedModel: result.modelRoute || "GPT4",
-      requestTokenUsage: aiResult?.response?.usageMetadata,
+      suggestedModel: result.modelRoute || "GPT", // e.g., "GPT", "CLAUDE"
+      requestTokenUsage: aiResult.usage,
     };
   } catch (error) {
-    // 🚨 Never swallow safety or domain errors
-    if (error instanceof ApiError) {
-      throw error;
-    }
-
+    if (error instanceof ApiError) throw error;
+    
     console.error("AI Pre-processing failed:", error);
-
-    // Soft fallback only for unknown failures
+    // Fallback to default if safety layer crashes
     return {
       processedText: message,
-      suggestedModel: "GPT4",
+      suggestedModel: "GPT",
     };
   }
 }

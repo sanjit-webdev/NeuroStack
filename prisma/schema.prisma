@@ -190,9 +190,9 @@ model UserMemory {
   id     String @id @default(uuid())
   userId String
 
+  type       String
   key        String // e.g. "name", "profession", "preferred_tone"
   value      String // e.g. "Heena", "Developer", "informal"
-  source     String? // "explicit", "inferred", "profile"
   confidence Float? // 0.0 – 1.0
 
   createdAt DateTime @default(now())

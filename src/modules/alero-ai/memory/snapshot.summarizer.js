@@ -1,3 +1,5 @@
+import { buildSummaryMessages } from "../utils/helper.js";
+
 /**
  * Summarizes a conversation into JSON string
  *
@@ -7,19 +9,11 @@
  * @returns {string} JSON string of the conversation summary
  */
 export default function summarizeConversation({ previousSummary = "", summaryMessages}) {
-  if (!Array.isArray(summaryMessages) || summaryMessages.length === 0) {
-      return "";
-    }
-    const structuredMessages =   summaryMessages
-      .flatMap(m => m.summary || [])
-      .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
-      .map(s => s.summary.trim())
-      .join("\n");
-
-  // Combine with previous summary if exists
+  const summaryText = buildSummaryMessages(summaryMessages);
+  
   const summary = {
     previousSummary: previousSummary || null,
-    recentMessages: structuredMessages,
+    recentMessages: summaryText,
   };
 
   // Convert object to JSON string

@@ -1,27 +1,43 @@
 import axios from "axios";
 
-export default async function callGemini(prompt) {
+export default async function callGemini(prompt, systemInstruction = "") {
   try {
     const res = await axios.post(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1/models/gemini-3-flash:generateContent",
       {
-        contents: [{ parts: [{ text: prompt }] }],
+        // 2026 update: Separate system_instruction for better steering
+        system_instruction: {
+          parts: [{ text: systemInstruction || "You are a helpful assistant." }]
+        },
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: prompt }]
+          }
+        ],
+        // 2026 "Thinking" config (optional, set to true for complex logic)
+        generationConfig: {
+          thinking: false 
+        }
       },
       {
         headers: {
-          "x-goog-api-key": process.env.GEMINI_API_KEY, // Your Google API Key
+          "x-goog-api-key": process.env.GEMINI_API_KEY,
           "Content-Type": "application/json",
         },
       }
     );
 
-    // console.log("Gemini response:", res.data);
-    // console.log("===== FULL AXIOS RESPONSE =====");
-    // console.dir(res.data, { depth: null });
+    // Simplified extraction for 2026 SDK/API
+    const text = res.data.candidates?.[0]?.content?.parts?.[0]?.text;
 
-    return res.data;
+    return {
+      text: text || "No response generated",
+      usage: res.data.usageMetadata,
+      model: "gemini-3-flash"
+    };
   } catch (error) {
-    console.error("Error calling Gemini API:", error.response?.data || error.message);
-    return `Error: ${error.message}`;
+    const errorMsg = error.response?.data?.error?.message || error.message;
+    throw new Error(`Gemini Error: ${errorMsg}`);
   }
 }

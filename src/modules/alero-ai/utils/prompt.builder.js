@@ -1,47 +1,69 @@
-import { getUserMemory, getLatestConversationSnapshot } from "../alero.repository.js";
+import {
+  getUserMemory,
+  getLatestConversationSnapshot,
+  getSummaryMessages,
+} from "../alero.repository.js";
+
+import { buildSummaryMessages } from "../utils/helper.js";
 
 /**
- * Build prompt for LLM with user memory and conversation context
+ * Build prompt messages for LLM with memory and conversation context
+ *
+ * Priority order:
+ * 1. Conversation snapshot summary
+ * 2. Rolling message summaries (fallback before snapshot exists)
+ * 3. User memory
  *
  * @param {Object} params
- * @param {string} params.message - current user message
- * @param {string} params.userId - user ID
- * @param {string} params.conversationId - conversation ID
- * @returns {Promise<string>} JSON string of prompt
+ * @param {string} params.message
+ * @param {string} params.userId
+ * @param {string} params.conversationId
+ * @returns {Promise<Array<{role: string, content: string}>>}
  */
 export const buildPrompt = async ({ message, userId, conversationId }) => {
-  // Fetch user memory and conversation snapshot
-  const userMemory = await getUserMemory(userId);
-  const latestSnapshot = await getLatestConversationSnapshot(conversationId);
-
-  // Construct prompt array
   const promptArray = [];
 
-  // Include previous conversation summary if exists
+  const [userMemory, latestSnapshot, summaryMessages] = await Promise.all([
+    getUserMemory(userId),
+    getLatestConversationSnapshot(conversationId),
+    getSummaryMessages({ conversationId }),
+  ]);
+
+  /* ---- Conversation context ---- */
   if (latestSnapshot?.summary) {
+    // Highest-quality context
     promptArray.push({
       role: "system",
-      content: `Conversation summary so far: ${latestSnapshot.summary}`,
+      content: `Conversation context summary:\n${latestSnapshot.summary}`,
     });
   }
 
-  // Include user memory if exists
+  const summaryText = buildSummaryMessages(summaryMessages);
+
+  if (summaryText) {
+    promptArray.push({
+      role: "system",
+      content: `Recent conversation context:\n${summaryText}`,
+    });
+  }
+
+  /* ---- User memory (long-term, stable context) ---- */
   if (userMemory?.length) {
     const memoryText = userMemory
-      .map((m) => `${m.key}: ${m.value}`)
-      .join(", ");
+      .map((m) => `- ${m.key}: ${m.value}`)
+      .join("\n");
+
     promptArray.push({
       role: "system",
-      content: `User information: ${memoryText}`,
+      content: `Known user information:\n${memoryText}`,
     });
   }
 
-  // Include current user message
+  /* ---- Current user message ---- */
   promptArray.push({
     role: "user",
     content: message,
   });
 
-  // Return JSON string
   return JSON.stringify(promptArray, null, 2);
 };

@@ -1,64 +1,59 @@
 import OpenAI from "openai";
 import ApiError from "../../../utils/ApiError.js";
+import { MODELS, ROUTES } from "../alero.constants.js";
+
 
 const client = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
 
 /**
- * Call OpenAI Chat Completions
- * Returns normalized payload for orchestrator
+ * Call OpenAI Responses API (2026 Standard)
+ * Replaces the old chat.completions endpoint
  */
-export default async function callOpenAI(messages) {
+export default async function callOpenAI(prompt, systemInstruction = "", selectedModel) {
   try {
-    const response = await client.chat.completions.create({
-      model: "gpt-4",
-      messages,
-      temperature: 0.4,
-      timeout: 20_000, // 20s hard timeout
+    const model = MODELS[ROUTES.CHATGPT][selectedModel];
+    const response = await client.responses.create({
+      model, // Flagship 2026 model
+      // 'instructions' replaces the system role for better steering
+      instructions: systemInstruction || "You are a helpful assistant.",
+      input: [
+        {
+          role: "user",
+          content: prompt,
+        },
+      ],
+      store: true, // Recommended: enables stateful persistence for history
     });
 
-    const choice = response?.choices?.[0]?.message?.content;
+    console.log("full response : ", response)
+
+    // The Responses API returns output_text directly
+    const choice = response.output_text;
 
     if (!choice) {
       throw new ApiError({
         statusCode: 502,
         message: "OpenAI returned empty response",
         code: "OPENAI_EMPTY_RESPONSE",
-        details: { responseId: response?.id },
       });
     }
 
     return {
       text: choice,
-      usage: response.usage || null, // prompt_tokens, completion_tokens, total_tokens
+      usage: response.usage || null,
       model: response.model,
+      responseId: response.id, // Useful for continuing conversations later
     };
   } catch (error) {
-    /**
-     * OpenAI SDK error normalization
-     */
+    // Normalizing OpenAI's specific error statuses
     if (error?.status) {
       throw new ApiError({
         statusCode: error.status,
-        message: "OpenAI API error",
+        message: `OpenAI API error: ${error.message}`,
         code: "OPENAI_API_ERROR",
-        details: {
-          status: error.status,
-          type: error.type,
-          code: error.code,
-        },
-        cause: error,
-      });
-    }
-
-    if (error?.name === "AbortError") {
-      throw new ApiError({
-        statusCode: 504,
-        message: "OpenAI request timed out",
-        code: "OPENAI_TIMEOUT",
-        details: { timeoutMs: 20_000 },
-        cause: error,
+        details: { status: error.status, type: error.type },
       });
     }
 

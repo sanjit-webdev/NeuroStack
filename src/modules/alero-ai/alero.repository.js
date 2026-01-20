@@ -140,7 +140,7 @@ export const createUsageLog = (data, tx = prisma) => {
  * Upsert user memory (facts like name, preference, tone, etc.)
  */
 export const upsertUserMemory = (data, tx = prisma) => {
-  const { userId, key, value, source, confidence } = data;
+  const { userId, key, value, type, confidence } = data;
 
   return tx.userMemory.upsert({
     where: {
@@ -151,7 +151,7 @@ export const upsertUserMemory = (data, tx = prisma) => {
     },
     update: {
       value,
-      source,
+      type,
       confidence,
       updatedAt: new Date(),
     },
@@ -159,7 +159,7 @@ export const upsertUserMemory = (data, tx = prisma) => {
       userId,
       key,
       value,
-      source,
+      type,
       confidence,
     },
   });

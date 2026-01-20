@@ -3,14 +3,10 @@ import { performance } from "node:perf_hooks";
 import { buildPrompt } from "./utils/prompt.builder.js";
 import { processMessageAndChooseModel } from "./pipeline/preprocess.pipeline.js";
 import { generateResponse } from "./pipeline/generateResponse.pipeline.js";
-import { handleUserMemory } from "./memory/userMemory.service.js";
-import { maybeCreateConversationSnapshot } from "./memory/conversationSnapshot.service.js";
 import { logUserUsage } from "./analytics/alero.analytics.js";
-import { GenerateSummery, enqueueConversationSnapshot } from "./memory/alero.summary.js";
-import { getSummaryMessages } from "./alero.repository.js";
+import { GenerateSummery, enqueueConversationSnapshot, handleUserMemory } from "./memory/alero.summary.js";
 
-
-
+import callOpenAI from "./providers/openai.provider.js";
 
 
 import {
@@ -18,18 +14,21 @@ import {
   createConversation,
   createMessage,
   updateMessage,
-  createUsageLog,
 } from "./alero.repository.js";
 
 import { calculateCost } from "./utils/cost.calculator.js";
 import ApiError from "../../utils/ApiError.js";
 import { AiProvider, FailureType } from "../../../prisma/generated/client/client.js";
 
+
 export async function generateAleroResponse({
   user,
   message,
   conversationId,
 }) {
+
+  await processMessageAndChooseModel(message);
+  return;
   const startedAt = performance.now();
   let userMessage;
   let assistantMessage;
@@ -134,19 +133,11 @@ export async function generateAleroResponse({
       wasBlocked: false,
     })
 
-    GenerateSummery({userId : user.id, messageId: assistantMessage.id, conversationId});
-
-    // below these two will be process on queue
-
-    handleUserMemory({
-      user,
-      userMessage,
-      assistantMessage,
-    }).catch(console.error);
-
+    GenerateSummery({ userId: user.id, messageId: assistantMessage.id, conversationId });
+    handleUserMemory({userId: user.id, userMessage : message});
     enqueueConversationSnapshot(conversationId)
 
-    return {aiResponse : responseMessage, conversationId};
+    return { aiResponse: responseMessage, conversationId };
   } catch (error) {
     const latencyMs = Math.round(performance.now() - startedAt);
 

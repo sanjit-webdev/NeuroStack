@@ -1,39 +1,59 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { z } from "zod";
 import { MODELS, ROUTES } from "../alero.constants.js";
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
-export default async function callClaude(prompt, systemInstruction = "", selectedModel = 'MAIN') {
+export default async function callClaude(prompt, systemInstruction = "", selectedModel = 'MAIN', isJSON = false) {
   try {
-    console.log("systemInstruction",systemInstruction)
-    // Correctly select the model based on the tier (MAIN or MINI)
     const modelId = MODELS[ROUTES.CLAUDE][selectedModel];
-
-    const message = await anthropic.messages.create({
+    
+    const requestOptions = {
       model: modelId,
       max_tokens: 1024,
-      system: "follow the system instruction only : "+systemInstruction, // Native system prompt support
-      messages: [
-        { role: "user", content: prompt }
-      ],
-      // 2026 feature: Enable this for Opus models to see reasoning
-      // thinking: { type: "enabled", budget_tokens: 1024 } 
-    });
+      system: systemInstruction || "You are a helpful assistant.",
+      messages: [{ role: "user", content: prompt }],
+    };
 
-    console.log("message",message);
-    return;
+    let response;
 
+    if (isJSON) {
+      requestOptions.output_format = {
+        type: "json_schema",
+        schema: {
+          type: "object",
+          properties: {
+            isValid: { type: "boolean" },
+            modelRoute: { type: "string", enum: ["CHATGPT", "CLAUDE", "GEMINI"] },
+            validationMessage: { type: ["string", "null"] },
+            word: { type: ["string", "null"] }
+          },
+          required: ["isValid", "modelRoute", "validationMessage", "word"],
+          additionalProperties: false
+        }
+      };
+
+      // In 2026, .parse() is the preferred way for Structured Outputs
+      response = await anthropic.beta.messages.parse(requestOptions);
+    }else{
+      response = await anthropic.messages.create(requestOptions);
+    }
+    
+    const usage = {
+      promptTokens: response.usage?.input_tokens ?? 0,
+      responseTokens: response.usage?.output_tokens ?? 0,
+      totalTokens: (response.usage?.input_tokens ?? 0) + (response.usage?.output_tokens ?? 0),
+    };
 
     return {
-      text: message.content[0].text,
-      usage: message.usage, // Returns { input_tokens, output_tokens }
+      text: response.content[0].text,
+      usage,
       model: modelId
     };
+
   } catch (error) {
-    // SDK errors are more descriptive than generic axios errors
-    const errorMsg = error.message || "An unknown error occurred with Claude";
-    throw new Error(`Claude SDK Error (${selectedModel}): ${errorMsg}`);
+    throw new Error(`Claude SDK Error: ${error.message}`);
   }
 }

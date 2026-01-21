@@ -1,6 +1,6 @@
 import { runProvider } from "../providers/provider.gateway.js";
 import { buildSystemPrompt } from "../utils/aiFilterInstructions.js";
-import { DEFAULT_MODEL } from "../alero.constants.js";
+import { DEFAULT_PROVIDER , MODEL_TYPE} from "../alero.constants.js";
 import ApiError from "../../../utils/ApiError.js";
 
 /**
@@ -11,16 +11,13 @@ export async function summarizeMessage(messageString) {
 
   try {
     const aiResult = await runProvider({
-      model : DEFAULT_MODEL,
+      provider: DEFAULT_PROVIDER,
+      model: MODEL_TYPE.MINI,
       prompt: messageString,
-      systemPrompt,
+      systemPrompt
     });
 
-    const summary =
-      aiResult?.response?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ||
-      null;
-
-    return summary;
+    return aiResult;
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;

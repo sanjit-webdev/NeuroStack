@@ -1,43 +1,66 @@
-import axios from "axios";
+import { GoogleGenAI } from "@google/genai";
+import { z } from "zod";
+import { zodToJsonSchema } from "zod-to-json-schema";
+import { MODELS, ROUTES } from "../alero.constants.js";
 
-export default async function callGemini(prompt, systemInstruction = "") {
+// 1. Initialize the client
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+const RoutingSchema = z.object({
+  isValid: z.boolean(),
+  modelRoute: z.enum(["CHATGPT", "CLAUDE", "GEMINI"]),
+  validationMessage: z.string().nullable(),
+  word: z.string().nullable(),
+});
+
+export default async function callGemini(prompt, systemInstruction = "", selectedModel = 'MAIN', isJSON = false) {
   try {
-    const res = await axios.post(
-      "https://generativelanguage.googleapis.com/v1/models/gemini-3-flash:generateContent",
-      {
-        // 2026 update: Separate system_instruction for better steering
-        system_instruction: {
-          parts: [{ text: systemInstruction || "You are a helpful assistant." }]
-        },
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: prompt }]
-          }
-        ],
-        // 2026 "Thinking" config (optional, set to true for complex logic)
-        generationConfig: {
-          thinking: false 
-        }
-      },
-      {
-        headers: {
-          "x-goog-api-key": process.env.GEMINI_API_KEY,
-          "Content-Type": "application/json",
-        },
-      }
-    );
+    const modelId = MODELS[ROUTES.GEMINI][selectedModel];
+    let textResponse;
 
-    // Simplified extraction for 2026 SDK/API
-    const text = res.data.candidates?.[0]?.content?.parts?.[0]?.text;
+    // 2. Prepare the config
+    const config = {
+      systemInstruction: systemInstruction || "You are a helpful assistant.",
+    };
+
+    if (isJSON) {
+      config.responseMimeType = "application/json";
+      config.responseJsonSchema = zodToJsonSchema(RoutingSchema);
+    }
+
+    // 3. Call the model
+    const response = await ai.models.generateContent({
+      model: modelId,
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config,
+    });
+
+    const result = response?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+
+    if(isJSON){
+      const parsed = JSON.parse(result);
+      textResponse = JSON.stringify(Array.isArray(parsed)
+        ? Object.assign({}, ...parsed)
+        : parsed);
+    }else{
+      textResponse = result;
+    }
+
+    // 4. Process usage safely
+    const usage = {
+      promptTokens: response?.usageMetadata?.promptTokenCount ?? 0,
+      responseTokens:
+        (response?.usageMetadata?.candidatesTokenCount ?? 0) +
+        (response?.usageMetadata?.thoughtsTokenCount ?? 0),
+      totalTokens: response?.usageMetadata?.totalTokenCount ?? 0,
+    };
 
     return {
-      text: text || "No response generated",
-      usage: res.data.usageMetadata,
-      model: "gemini-3-flash"
+      text: textResponse,
+      usage,
+      model: modelId,
     };
   } catch (error) {
-    const errorMsg = error.response?.data?.error?.message || error.message;
-    throw new Error(`Gemini Error: ${errorMsg}`);
+    throw new Error(`Gemini SDK Error: ${error.message}`);
   }
 }

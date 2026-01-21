@@ -14,8 +14,8 @@ export const MODELS = {
     MINI: "claude-haiku-4-5-20251001"
   },
   [ROUTES.GEMINI]: {
-    MAIN: "gemini-3-pro",   // Best for massive context (2M+ tokens)
-    MINI: "gemini-3-flash", // Best for real-time agentic loops
+    MAIN: "gemini-3-pro-preview",
+    MINI: "gemini-3-flash-preview"
   }
 };
 

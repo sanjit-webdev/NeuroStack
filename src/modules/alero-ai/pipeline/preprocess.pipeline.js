@@ -1,5 +1,5 @@
 import { runProvider } from "../providers/provider.gateway.js";
-import { ROUTES, MODEL_TYPE } from "../alero.constants.js";
+import { DEFAULT_PROVIDER, MODEL_TYPE } from "../alero.constants.js";
 import { buildSystemPrompt } from "../utils/aiFilterInstructions.js";
 import ApiError from "../../../utils/ApiError.js";
 import aiResponseParser from "../utils/aiResponseParser.js";
@@ -14,20 +14,14 @@ export async function processMessageAndChooseModel(message) {
   try {
     // 2. Call Gemini-3-Flash (Mini) for fast, cheap preprocessing
     const aiResult = await runProvider({
-      provider: ROUTES.CHATGPT,
+      provider: DEFAULT_PROVIDER,
       model: MODEL_TYPE.MINI,
       prompt: message,
       systemPrompt: systemInstruction,
+      isJson : true
     });
 
-    return;
-
-    // 3. Extract text from the standardized result object
-    const parsedText = aiResult.text;
-    const result = aiResponseParser.parseGeminiJson(parsedText);
-
-    console.log("[Pre-process] Raw AI Output:", parsedText);
-
+    const result = JSON.parse(aiResult.text);    
     if (result.isValid === false) {
       throw new ApiError(403, "Request blocked by safety policy", {
         failureType: "SAFETY",
@@ -36,8 +30,7 @@ export async function processMessageAndChooseModel(message) {
     }
 
     return {
-      processedText: result.safeMessage || message,
-      suggestedModel: result.modelRoute || "GPT", // e.g., "GPT", "CLAUDE"
+      suggestedProvider: result.modelRoute || "CHATGPT", // e.g., "GPT", "CLAUDE"
       requestTokenUsage: aiResult.usage,
     };
   } catch (error) {
@@ -47,7 +40,7 @@ export async function processMessageAndChooseModel(message) {
     // Fallback to default if safety layer crashes
     return {
       processedText: message,
-      suggestedModel: "GPT",
+      suggestedProvider: DEFAULT_PROVIDER,
     };
   }
 }

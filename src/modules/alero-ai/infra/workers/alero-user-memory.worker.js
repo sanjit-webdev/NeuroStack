@@ -6,6 +6,9 @@ import logger from "../../../../config/logger.js";
 import { userMemoryBuild } from "../../llm/userMemory.js";
 import aiResponseParser from "../../utils/aiResponseParser.js";
 import { upsertUserMemory } from "../../alero.repository.js";
+import { calculateCost } from "../../utils/cost.calculator.js";
+import { logUserUsage } from "../../analytics/alero.analytics.js";
+
 
 logger.info("User Memory Worker started");
 
@@ -15,8 +18,9 @@ const worker = new Worker(
     const { userId, userMessage } = job.data;
 
     try {
-      const memoriesJson = await userMemoryBuild(userMessage);
-      const { memories } = aiResponseParser.parseGeminiJson(memoriesJson);
+      const { text, usage, model, latency, provider } = await userMemoryBuild(userMessage);
+
+      const { memories } = aiResponseParser.parseGeminiJson(text);
       if (!memories?.length) {
         logger.info("No user memory extracted", { userId });
         return;
@@ -29,6 +33,25 @@ const worker = new Worker(
         });
       }
 
+      const costUsd = calculateCost({
+        model: provider.toLowerCase(),
+        promptTokens: usage.promptTokens,
+        responseTokens: usage.responseTokens
+      });
+
+      // logUserUsage({
+      //   messageId,
+      //   provider,
+      //   modelUsed: model,
+      //   providerLatency: latency,
+      //   promptTokens: usage.promptTokens,
+      //   responseTokens: usage.responseTokens,
+      //   totalTokens: usage.totalTokens,
+      //   costUsd,
+      //   status: true,
+      //   wasBlocked: false,
+      // })
+
       logger.info("User memory successfully upserted", {
         userId,
         memoryCount: memories.length,
@@ -40,7 +63,7 @@ const worker = new Worker(
         stack: error.stack,
       });
 
-      throw error; 
+      throw error;
     }
   },
   {

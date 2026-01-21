@@ -6,15 +6,14 @@ import { generateResponse } from "./pipeline/generateResponse.pipeline.js";
 import { logUserUsage } from "./analytics/alero.analytics.js";
 import { GenerateSummery, enqueueConversationSnapshot, handleUserMemory } from "./memory/alero.summary.js";
 
-import callOpenAI from "./providers/openai.provider.js";
-
-
 import {
   existConversation,
   createConversation,
   createMessage,
   updateMessage,
 } from "./alero.repository.js";
+
+import { userMemoryBuild } from "./llm/userMemory.js"
 
 import { calculateCost } from "./utils/cost.calculator.js";
 import ApiError from "../../utils/ApiError.js";
@@ -26,9 +25,6 @@ export async function generateAleroResponse({
   message,
   conversationId,
 }) {
-
-  await processMessageAndChooseModel(message);
-  return;
   const startedAt = performance.now();
   let userMessage;
   let assistantMessage;
@@ -38,7 +34,7 @@ export async function generateAleroResponse({
   let totalTokens = 0;
 
   let modelUsed = "UNKNOWN";
-  let provider = AiProvider.GEMINI;
+  let provider = AiProvider.CHATGPT;
 
   try {
 
@@ -64,29 +60,28 @@ export async function generateAleroResponse({
     });
 
     const {
-      processedText,
-      suggestedModel,
+      suggestedProvider,
       requestTokenUsage,
     } = await processMessageAndChooseModel(message);
 
     if (requestTokenUsage) {
-      promptTokens += requestTokenUsage.promptTokenCount ?? 0;
-      responseTokens +=
-        (requestTokenUsage.candidatesTokenCount ?? 0) +
-        (requestTokenUsage.thoughtsTokenCount ?? 0);
-      totalTokens += requestTokenUsage.totalTokenCount ?? 0;
+      promptTokens += requestTokenUsage.promptTokens ?? 0;
+      responseTokens += (requestTokenUsage.responseTokens ?? 0);
+      totalTokens += requestTokenUsage.totalTokens ?? 0;
     }
 
     const prompt = await buildPrompt({
-      message: processedText,
+      message,
       userId: user.id,
       conversationId
     });
 
     const providerResult = await generateResponse(
-      suggestedModel,
+      suggestedProvider,
       prompt
     );
+
+    provider = suggestedProvider;
 
     const {
       responseMessage,
@@ -94,14 +89,13 @@ export async function generateAleroResponse({
       responseTokenUsage,
     } = providerResult;
 
+
     modelUsed = resolvedModel;
 
     if (responseTokenUsage) {
-      promptTokens += responseTokenUsage.promptTokenCount ?? 0;
-      responseTokens +=
-        (responseTokenUsage.candidatesTokenCount ?? 0) +
-        (responseTokenUsage.thoughtsTokenCount ?? 0);
-      totalTokens += responseTokenUsage.totalTokenCount ?? 0;
+      promptTokens += responseTokenUsage.promptTokens ?? 0;
+      responseTokens += (responseTokenUsage.responseTokens ?? 0);
+      totalTokens += responseTokenUsage.totalTokens ?? 0;
     }
 
     const latencyMs = Math.round(performance.now() - startedAt);
@@ -114,11 +108,11 @@ export async function generateAleroResponse({
       success: true,
     });
 
-    const costUsd = calculateCost(
-      provider.toLowerCase(),
+    const costUsd = calculateCost({
+      model: provider.toLowerCase(),
       promptTokens,
       responseTokens
-    );
+    });
 
     logUserUsage({
       messageId: assistantMessage.id,
@@ -134,7 +128,7 @@ export async function generateAleroResponse({
     })
 
     GenerateSummery({ userId: user.id, messageId: assistantMessage.id, conversationId });
-    handleUserMemory({userId: user.id, userMessage : message});
+    handleUserMemory({ userId: user.id, userMessage: message });
     enqueueConversationSnapshot(conversationId)
 
     return { aiResponse: responseMessage, conversationId };
@@ -149,8 +143,6 @@ export async function generateAleroResponse({
           error instanceof Error ? error.message : "Unknown error",
         content: "The assistant could not generate a response.",
       });
-
-      console.log("assistantMessage.id", assistantMessage.id)
 
       logUserUsage({
         messageId: assistantMessage.id,

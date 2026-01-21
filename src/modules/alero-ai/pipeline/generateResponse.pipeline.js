@@ -1,6 +1,7 @@
 import { runProvider } from "../providers/provider.gateway.js";
 import { buildSystemPrompt } from "../utils/aiFilterInstructions.js";
-import { DEFAULT_PROVIDER } from "../alero.constants.js";
+import { ROUTES, MODEL_TYPE } from "../alero.constants.js";
+
 import ApiError from "../../../utils/ApiError.js";
 import aiResponseParser from "../utils/aiResponseParser.js"
 
@@ -8,21 +9,20 @@ import aiResponseParser from "../utils/aiResponseParser.js"
 /**
  * Generate the AI response with safety, tone, and voice applied.
  */
-export async function generateResponse(model, userMessage) {
+export async function generateResponse(provider, userMessage) {
   const systemInstruction = buildSystemPrompt(['voice']);
   try {
     const aiResult = await runProvider({
-      model: model || DEFAULT_PROVIDER,
+      provider,
+      model: MODEL_TYPE.MAIN,
       prompt: userMessage,
       systemPrompt: systemInstruction,
     });
 
-    const safeResponseMessage = aiResult?.response?.candidates?.[0]?.content?.parts?.[0]?.text;
-
     return {
-      responseMessage : safeResponseMessage || userMessage,
-      modelUsed : aiResult?.response?.modelVersion,
-      responseTokenUsage : aiResult?.response?.usageMetadata
+      responseMessage : aiResult.text,
+      modelUsed: aiResult?.model,
+      responseTokenUsage: aiResult?.usage
     }
 
   } catch (error) {

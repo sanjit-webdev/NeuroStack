@@ -1,67 +1,68 @@
 import OpenAI from "openai";
+import { zodTextFormat } from "openai/helpers/zod";
+import { z } from "zod";
 import ApiError from "../../../utils/ApiError.js";
 import { MODELS, ROUTES } from "../alero.constants.js";
 
-
-const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 /**
- * Call OpenAI Responses API (2026 Standard)
- * Replaces the old chat.completions endpoint
+ * Zod Schema for Routing & Safety
+ * This provides the 'strict' schema validation required by GPT-5/4o in 2026.
  */
-export default async function callOpenAI(prompt, systemInstruction = "", selectedModel) {
+const RoutingSchema = z.object({
+  isValid: z.boolean(),
+  modelRoute: z.enum(["CHATGPT", "CLAUDE", "GEMINI"]),
+  validationMessage: z.string().nullable(),
+  word: z.string().nullable()
+});
+
+export default async function callOpenAI(prompt, systemInstruction = "", selectedModel = 'MAIN', isJSON = false) {
   try {
     const model = MODELS[ROUTES.CHATGPT][selectedModel];
-    const response = await client.responses.create({
-      model, // Flagship 2026 model
-      // 'instructions' replaces the system role for better steering
+    
+    // Prepare base options
+    const options = {
+      model: model,
       instructions: systemInstruction || "You are a helpful assistant.",
-      input: [
-        {
-          role: "user",
-          content: prompt,
-        },
-      ],
-      store: true, // Recommended: enables stateful persistence for history
-    });
-
-    console.log("full response : ", response)
-
-    // The Responses API returns output_text directly
-    const choice = response.output_text;
-
-    if (!choice) {
-      throw new ApiError({
-        statusCode: 502,
-        message: "OpenAI returned empty response",
-        code: "OPENAI_EMPTY_RESPONSE",
-      });
-    }
-
-    return {
-      text: choice,
-      usage: response.usage || null,
-      model: response.model,
-      responseId: response.id, // Useful for continuing conversations later
+      input: [{ role: "user", content: prompt }],
     };
-  } catch (error) {
-    // Normalizing OpenAI's specific error statuses
-    if (error?.status) {
-      throw new ApiError({
-        statusCode: error.status,
-        message: `OpenAI API error: ${error.message}`,
-        code: "OPENAI_API_ERROR",
-        details: { status: error.status, type: error.type },
-      });
+
+    let response_output_text;
+
+    if (isJSON) {
+      options.text = {
+        format: zodTextFormat(RoutingSchema, "alero_routing_validation")
+      };
+
+      /**
+       * In 2026, .parse() is the preferred helper for Structured Outputs.
+       * It populates 'output_parsed' with a typed object.
+       */
+      const response = await client.responses.parse(options);
+      response_output_text = response.output_parsed;
     }
 
-    throw new ApiError({
-      statusCode: 502,
-      message: "OpenAI request failed",
-      code: "OPENAI_UNKNOWN_ERROR",
-      cause: error,
-    });
+    // Default chat flow (non-JSON)
+    const response = await client.responses.create(options);
+    response_output_text = response.output_text;
+
+    const usage = {
+      promptTokens: response?.usage?.input_tokens ?? 0,
+      responseTokens:
+        (response?.usage?.output_tokens ?? 0) ,
+      totalTokens: response?.usage?.total_tokens ?? 0,
+    };
+    
+    return {
+      text: response_output_text,
+      usage,
+      model: response.model
+    };
+
+  } catch (error) {
+    // Correct status code extraction to prevent RangeError in your middleware
+    const status = typeof error.status === 'number' ? error.status : 502;
+    throw new ApiError(status, `OpenAI API error: ${error.message}`, "OPENAI_API_ERROR");
   }
 }

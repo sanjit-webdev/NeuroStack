@@ -1,10 +1,13 @@
 import "dotenv/config";
 import { Worker } from "bullmq";
 import { redis } from "../redis.client.js";
-import prisma from "../../../../../prisma/client.js";
 import logger from "../../../../config/logger.js";
 import { summarizeMessage } from "../../llm/summarizer.js";
 import { conversationWithLastTwoMessages, createSummeryMessage } from "../../alero.repository.js"
+import { calculateCost } from "../../utils/cost.calculator.js";
+import { logUserUsage } from "../../analytics/alero.analytics.js";
+
+
 
 logger.info("Alero Summary Worker starting");
 
@@ -24,8 +27,27 @@ const worker = new Worker(
                 .map((m) => `${m.role}: ${m.content}`)
                 .join("\n\n");
 
-            const summary = await summarizeMessage(messageString);
-            const summarized  = await createSummeryMessage({messageId,summary})
+            const { text, usage, model, latency, provider } = await summarizeMessage(messageString);
+            // const costUsd = calculateCost({
+            //     model: provider.toLowerCase(),
+            //     promptTokens: usage.promptTokens,
+            //     responseTokens: usage.responseTokens
+            // });
+
+            // logUserUsage({
+            //     messageId,
+            //     provider,
+            //     modelUsed: model,
+            //     providerLatency: latency,
+            //     promptTokens: usage.promptTokens,
+            //     responseTokens: usage.responseTokens,
+            //     totalTokens: usage.totalTokens,
+            //     costUsd,
+            //     status: true,
+            //     wasBlocked: false,
+            // })
+
+            const summarized = await createSummeryMessage({ messageId, summary: text })
             logger.info("Message summarized", summarized);
         } catch (error) {
             logger.error("Summary job failed", {

@@ -74,7 +74,7 @@ model Message {
   errorMessage String?
 
   attachments Attachment[]
-  usage       UsageLog?
+  usage       UsageLog[]
 
   createdAt   DateTime @default(now())
   summary     MessageSummary[]
@@ -101,7 +101,7 @@ enum MessageRole {
 }
 
 enum AiProvider {
-  OPENAI
+  CHATGPT
   GEMINI
   CLAUDE
 }
@@ -135,7 +135,7 @@ model Attachment {
 
 model UsageLog {
   id        String @id @default(uuid())
-  messageId String @unique
+  messageId String
 
   modelUsed       String
   provider        AiProvider

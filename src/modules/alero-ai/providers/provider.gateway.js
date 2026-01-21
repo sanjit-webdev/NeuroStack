@@ -7,27 +7,19 @@ import callGemini from "./gemini.provider.js";
 
 const PROVIDERS = {
   CHATGPT: callOpenAI,
-  CLAUDE: callClaude,
-  GEMINI: callGemini,
+  // CLAUDE: callClaude,
+  // GEMINI: callGemini,
 };
 
 /**
  * Gateway to run AI providers with fallback.
  * @param {string} tier - 'MAIN' (flagship) or 'MINI' (fast/cheap)
  */
-export async function runProvider({ provider, prompt, systemPrompt = '', model = MODEL_TYPE.MAIN }) {
-
+export async function runProvider({ provider, prompt, systemPrompt = '', model = MODEL_TYPE.MAIN, isJson = false }) {
   const primary = provider?.toUpperCase();
   
   const availableProviders = Object.keys(PROVIDERS);
-
-  // console.log(availableProviders);
-  // return;
-  const result = await callClaude(prompt, systemPrompt, model);
-  console.log(result);
-  return;
-
-  const firstChoice = PROVIDERS[primary] ? primary : "GEMINI";
+  const firstChoice = PROVIDERS[primary] ? primary : "CHATGPT";
   const providersToTry = [
     firstChoice,
     ...availableProviders.filter((p) => p !== firstChoice),
@@ -41,7 +33,7 @@ export async function runProvider({ provider, prompt, systemPrompt = '', model =
 
     try {
       // Pass the tier down so the provider can pick the right model string
-      const result = await providerFn(prompt, systemPrompt, tier);
+      const result = await providerFn(prompt, systemPrompt, model, isJson);
 
       return {
         ...result,

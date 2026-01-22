@@ -39,18 +39,18 @@ const worker = new Worker(
         responseTokens: usage.responseTokens
       });
 
-      // logUserUsage({
-      //   messageId,
-      //   provider,
-      //   modelUsed: model,
-      //   providerLatency: latency,
-      //   promptTokens: usage.promptTokens,
-      //   responseTokens: usage.responseTokens,
-      //   totalTokens: usage.totalTokens,
-      //   costUsd,
-      //   status: true,
-      //   wasBlocked: false,
-      // })
+      logUserUsage({
+        messageId,
+        provider,
+        modelUsed: model,
+        providerLatency: latency,
+        promptTokens: usage.promptTokens,
+        responseTokens: usage.responseTokens,
+        totalTokens: usage.totalTokens,
+        costUsd,
+        status: true,
+        wasBlocked: false,
+      })
 
       logger.info("User memory successfully upserted", {
         userId,

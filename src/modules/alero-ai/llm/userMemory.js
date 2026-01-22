@@ -18,8 +18,7 @@ export async function userMemoryBuild(messageString) {
       prompt: messageString,
       systemPrompt,
     });
-    console.log(aiResponseParser.parseGeminiJson(aiResult.text))
-
+    
     return aiResult;
   } catch (error) {
     if (error instanceof ApiError) {

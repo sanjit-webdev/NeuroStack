@@ -3,7 +3,7 @@ import { Worker } from "bullmq";
 import { redis } from "../redis.client.js";
 import logger from "../../../../config/logger.js";
 import { summarizeMessage } from "../../llm/summarizer.js";
-import { conversationWithLastTwoMessages, createSummeryMessage } from "../../alero.repository.js"
+import { getMessagesUsingConversationId, createSummeryMessage } from "../../alero.repository.js"
 import { calculateCost } from "../../utils/cost.calculator.js";
 import { logUserUsage } from "../../analytics/alero.analytics.js";
 
@@ -17,7 +17,7 @@ const worker = new Worker(
         const { userId, messageId, conversationId } = job.data;
 
         try {
-            const lastTwoMessage = await conversationWithLastTwoMessages(conversationId, userId);
+            const lastTwoMessage = await getMessagesUsingConversationId(conversationId, userId, 2);
             if (!lastTwoMessage) {
                 logger.warn("Message not found for summary", { conversationId });
                 return;
@@ -28,24 +28,24 @@ const worker = new Worker(
                 .join("\n\n");
 
             const { text, usage, model, latency, provider } = await summarizeMessage(messageString);
-            // const costUsd = calculateCost({
-            //     model: provider.toLowerCase(),
-            //     promptTokens: usage.promptTokens,
-            //     responseTokens: usage.responseTokens
-            // });
+            const costUsd = calculateCost({
+                model: provider.toLowerCase(),
+                promptTokens: usage.promptTokens,
+                responseTokens: usage.responseTokens
+            });
 
-            // logUserUsage({
-            //     messageId,
-            //     provider,
-            //     modelUsed: model,
-            //     providerLatency: latency,
-            //     promptTokens: usage.promptTokens,
-            //     responseTokens: usage.responseTokens,
-            //     totalTokens: usage.totalTokens,
-            //     costUsd,
-            //     status: true,
-            //     wasBlocked: false,
-            // })
+            logUserUsage({
+                messageId,
+                provider,
+                modelUsed: model,
+                providerLatency: latency,
+                promptTokens: usage.promptTokens,
+                responseTokens: usage.responseTokens,
+                totalTokens: usage.totalTokens,
+                costUsd,
+                status: true,
+                wasBlocked: false,
+            })
 
             const summarized = await createSummeryMessage({ messageId, summary: text })
             logger.info("Message summarized", summarized);

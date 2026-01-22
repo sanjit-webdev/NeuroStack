@@ -5,6 +5,7 @@ import { processMessageAndChooseModel } from "./pipeline/preprocess.pipeline.js"
 import { generateResponse } from "./pipeline/generateResponse.pipeline.js";
 import { logUserUsage } from "./analytics/alero.analytics.js";
 import { GenerateSummery, enqueueConversationSnapshot, handleUserMemory } from "./memory/alero.summary.js";
+import { getMessagesUsingConversationId } from "./alero.repository.js"
 
 import {
   existConversation,
@@ -166,9 +167,17 @@ export async function generateAleroResponse({
       error instanceof ApiError &&
       error.meta?.failureType === FailureType.SAFETY
     ) {
-      return error.meta.userFacingMessage;
+      return { aiResponse: error.meta.userFacingMessage, conversationId };
     }
 
     throw error;
   }
+}
+
+export async function getChatHistoryService({
+  user,
+  conversationId,
+}) {
+  const messages = await getMessagesUsingConversationId(conversationId, user.id);
+  return { messages };
 }

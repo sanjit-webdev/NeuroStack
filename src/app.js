@@ -6,11 +6,20 @@ import userRoutes from "./modules/users/user.routes.js";
 import aleroRoutes from "./modules/alero-ai/alero.routes.js";
 import { createRateLimiter } from "./middlewares/rateLimiter.js";
 const globalLimiter = createRateLimiter({ windowMs: 60_000, max: 1000 });
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 const app = express();
 
 app.use(express.json());
 app.use(requestLogger);
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const publicPath = path.join(__dirname, '../public');
+
+app.use(express.static(publicPath));
 
 // routes
 app.use("/api/users", userRoutes);

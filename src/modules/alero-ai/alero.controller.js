@@ -1,4 +1,4 @@
-import { generateAleroResponse } from "./alero.service.js";
+import { generateAleroResponse, getChatHistoryService } from "./alero.service.js";
 
 export const chat = async (req, res, next) => {
   try {
@@ -17,3 +17,23 @@ export const chat = async (req, res, next) => {
     next(err);
   }
 };
+
+export const getChatHistory = async (req, res, next) => {
+  try {
+    const { conversationId } = req.body;
+
+    const { messages } = await getChatHistoryService({
+      user: req.user,
+      conversationId,
+    });
+
+    res.status(200).json({
+      assistant: "Alero",
+      messages,
+    });
+
+  } catch (err) {
+    next(err);
+  }
+};
+

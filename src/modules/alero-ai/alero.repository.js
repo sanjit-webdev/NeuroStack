@@ -124,11 +124,7 @@ export const getSummaryMessages = (
  * Create a usage log (ALWAYS linked to ASSISTANT message)
  */
 export const createUsageLog = (data, tx = prisma) => {
-  return tx.usageLog.upsert({
-    where: { messageId: data.messageId },
-    update: data,
-    create: data,
-  });
+  return tx.usageLog.create({data});
 };
 
 
@@ -202,9 +198,11 @@ export const createConversationContextSnapshot = (
   return tx.conversationContextSnapshot.create({ data });
 };
 
+export const getMessagesUsingConversationId = (conversationId, userId, limit = null, tx = prisma) => {
+  
+  // If limit is provided, use it; otherwise, Prisma retrieves all if take is undefined
+  const findOptions = limit ? { take: limit } : {};
 
-
-export const conversationWithLastTwoMessages = (conversationId, userId, tx = prisma) => {
   return tx.conversation.findFirst({
     where: {
       id: conversationId,
@@ -212,10 +210,10 @@ export const conversationWithLastTwoMessages = (conversationId, userId, tx = pri
     },
     include: {
       messages: {
+        ...findOptions, // Spreads 'take' only if limit is set
         orderBy: {
-          createdAt: "desc", // latest messages first
+          createdAt: "asc", // Recommended: 'asc' so chat history flows naturally
         },
-        take: 2, // get only last 2 messages
         select: {
           id: true,
           role: true,

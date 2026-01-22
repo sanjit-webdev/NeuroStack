@@ -7,8 +7,8 @@ import callGemini from "./gemini.provider.js";
 
 const PROVIDERS = {
   CHATGPT: callOpenAI,
-  // CLAUDE: callClaude,
-  // GEMINI: callGemini,
+  CLAUDE: callClaude,
+  GEMINI: callGemini,
 };
 
 /**
@@ -32,7 +32,6 @@ export async function runProvider({ provider, prompt, systemPrompt = '', model =
     const startedAt = performance.now();
 
     try {
-      // Pass the tier down so the provider can pick the right model string
       const result = await providerFn(prompt, systemPrompt, model, isJson);
 
       return {

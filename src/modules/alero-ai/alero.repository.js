@@ -210,9 +210,9 @@ export const getMessagesUsingConversationId = (conversationId, userId, limit = n
     },
     include: {
       messages: {
-        ...findOptions, // Spreads 'take' only if limit is set
+        ...findOptions,
         orderBy: {
-          createdAt: "asc", // Recommended: 'asc' so chat history flows naturally
+          createdAt: "asc",
         },
         select: {
           id: true,

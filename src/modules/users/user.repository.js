@@ -3,13 +3,13 @@ import prisma from "../../../prisma/client.js";
 /**
  * Create a new user
  */
-export const createUser = async ({ email, passwordHash, refCode, sponsorId = null }) => {
+export const createUser = async ({ email, passwordHash, refCode, sponsorUserId = null }) => {
   return prisma.user.create({
     data: {
       email,
       passwordHash,
       refCode,
-      sponsorUserId: sponsorId,
+      sponsorUserId
     },
     select: {
       id: true,

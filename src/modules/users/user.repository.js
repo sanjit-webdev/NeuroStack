@@ -1,6 +1,37 @@
 import prisma from "../../../prisma/client.js";
 
 /**
+ * Get all users with pagination
+ * @param {number} skip - Number of records to skip
+ * @param {number} take - Number of records to take (limit)
+ */
+export const getAllUsers = async (skip = null, take = null) => {
+  return prisma.user.findMany({
+    // If skip/take are null/undefined, Prisma returns all records
+    skip: skip !== null ? parseInt(skip) : undefined,
+    take: take !== null ? parseInt(take) : undefined,
+    orderBy: {
+      createdAt: "desc",
+    },
+    select: {
+      id: true,
+      email: true,
+      refCode: true,
+      sponsorUserId: true,
+      createdAt: true,
+    },
+  });
+};
+
+/**
+ * Get total count of users
+ * (Useful for frontend pagination UI)
+ */
+export const getUserCount = async () => {
+  return prisma.user.count();
+};
+
+/**
  * Create a new user
  */
 export const createUser = async ({ email, passwordHash, refCode, sponsorUserId = null }) => {

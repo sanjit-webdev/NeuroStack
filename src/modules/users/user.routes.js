@@ -3,11 +3,12 @@ import {
   register,
   login,
   refreshToken,
-  logout,
+  logout
 } from "./user.controller.js";
 import { registerSchema, loginSchema, refreshSchema, logoutSchema } from "./user.validation.js";
 import { validateBody } from "../../middlewares/validate.js";
 import { createRateLimiter } from "../../middlewares/rateLimiter.js";
+import { authenticate } from "../../middlewares/auth.middleware.js"; // Recommended: Auth middleware
 
 const router = Router();
 

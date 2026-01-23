@@ -4,6 +4,7 @@ import errorHandler from "./middlewares/error.middleware.js";
 import notFound from "./middlewares/notFound.js";
 import userRoutes from "./modules/users/user.routes.js";
 import aleroRoutes from "./modules/alero-ai/alero.routes.js";
+import adminRoutes from "./modules/admin/admin.routes.js";
 import { createRateLimiter } from "./middlewares/rateLimiter.js";
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -30,6 +31,7 @@ app.use("/api/", globalLimiter);
 // 4. Dynamic Routes
 app.use(`${API_PREFIX}/users`, userRoutes);
 app.use(`${API_PREFIX}/alero`, aleroRoutes);
+app.use(`${API_PREFIX}/admin`, adminRoutes);
 
 // 5. Health Check
 app.get("/health", (_, res) => {

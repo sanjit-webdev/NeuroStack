@@ -108,3 +108,27 @@ export const refreshAccessToken = async (refreshToken) => {
 export const logoutUser = async (refreshToken) => {
   await repo.deleteRefreshToken(refreshToken);
 };
+
+export const exportGenealogyCsv = async () => {
+  const users = await repo.getAllUsers(); 
+  const userMap = new Map(users.map(u => [u.id, u.refCode]));
+  
+  const columns = ["email", "ref_code", "sponsor_ref_code", "created_at"];
+  let csvContent = columns.join(",") + "\n";
+
+  users.forEach((user) => {
+    const sponsorRefCode = user.sponsorUserId ? userMap.get(user.sponsorUserId) : "";
+
+    const row = [
+      user.email,
+      user.refCode,
+      sponsorRefCode || "",
+      user.createdAt ? user.createdAt.toISOString() : ""
+    ];
+
+    const escapedRow = row.map(value => `"${String(value || "").replace(/"/g, '""')}"`);
+    csvContent += escapedRow.join(",") + "\n";
+  });
+
+  return Buffer.from(csvContent, 'utf-8');
+};

@@ -14,12 +14,13 @@ export const registerSchema = Joi.object({
 
   refCode: Joi.string().optional(),
 
-  sponsorUserId: Joi.string()
-    .uuid()
+  sponsor_code: Joi.string()
+    .length(10)
+    .pattern(/^ALR-[A-Z2-7]{6}$/) 
     .optional()
-    .allow(null)
     .messages({
-      "string.guid": "Sponsor User ID must be a valid UUID",
+      "string.length": "Referral code must be exactly 10 characters long",
+      "string.pattern.base": "Invalid referral code format. Example: ALR-B4X2YP",
     }),
 });
 

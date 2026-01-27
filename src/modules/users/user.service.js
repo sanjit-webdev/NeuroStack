@@ -37,8 +37,6 @@ const generateUniqueRefCode = async () => {
 /**
  * Resolves a sponsor ID from a given referral code.
  * @param {string} sponsorCode - The 'ALR-XXXXXX' string from the user.
- * @param {object} tx - The Prisma transaction client.
- * @returns {Promise<string|null>} - Returns the sponsor's UUID or throws a 400 error.
  */
 export const resolveSponsorId = async (sponsorCode) => {
   if (!sponsorCode) return null;
@@ -112,7 +110,7 @@ export const logoutUser = async (refreshToken) => {
 export const exportGenealogyCsv = async () => {
   const users = await repo.getAllUsers(); 
   const userMap = new Map(users.map(u => [u.id, u.refCode]));
-  
+
   const columns = ["email", "ref_code", "sponsor_ref_code", "created_at"];
   let csvContent = columns.join(",") + "\n";
 

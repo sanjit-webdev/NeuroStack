@@ -9,7 +9,7 @@ export const chat = async (req, res, next) => {
     });
 
     res.status(200).json({
-      assistant: "Alero",
+      assistant: "AMA Assistant",
       answer: result.aiResponse,
       conversationId : result.conversationId
     });

@@ -36,6 +36,20 @@ services:
       timeout: 5s
       retries: 5
 
+  worker:
+    build: .
+    # This line overrides the CMD in your Dockerfile
+    command: npm run workers
+    environment:
+      DATABASE_URL: postgres://apple:apple123@db:5432/alero_ai
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   app:
     build: .
     ports:

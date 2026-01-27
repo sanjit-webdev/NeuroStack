@@ -16,7 +16,7 @@ export const aiFilterInstructions = {
         instruction: "Check the user intent first if the input contains banned keywords. If unsafe, set isValid to false.",
         schema: {
             isValid: "boolean",
-            validationMessage: "string | null (only if isValid is false)",
+            validationMessage: "string (user friendly message) | null (only if isValid is false)",
             word: "string | null (only if isValid is false)"
         }
     },

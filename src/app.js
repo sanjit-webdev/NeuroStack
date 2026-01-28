@@ -6,8 +6,8 @@ import userRoutes from "./modules/users/user.routes.js";
 import aleroRoutes from "./modules/alero-ai/alero.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
 import { createRateLimiter } from "./middlewares/rateLimiter.js";
-import path from 'path';
-import { fileURLToPath } from 'url';
+// import path from 'path';
+// import { fileURLToPath } from 'url';
 
 const app = express();
 
@@ -16,14 +16,14 @@ const API_VERSION = process.env.API_VERSION || 'v1';
 const API_PREFIX = `/api/${API_VERSION}`;
 
 // 2. Static Configuration
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const publicPath = path.join(__dirname, '../public');
+// const __filename = fileURLToPath(import.meta.url);
+// const __dirname = path.dirname(__filename);
+// const publicPath = path.join(__dirname, '../public');
 
 // 3. Middleware
 app.use(express.json());
 app.use(requestLogger);
-app.use(express.static(publicPath));
+// app.use(express.static(publicPath));
 
 const globalLimiter = createRateLimiter({ windowMs: 60_000, max: 1000 });
 app.use("/api/", globalLimiter);

@@ -6,10 +6,12 @@ import userRoutes from "./modules/users/user.routes.js";
 import aleroRoutes from "./modules/alero-ai/alero.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
 import { createRateLimiter } from "./middlewares/rateLimiter.js";
+import helmet from "helmet";
 // import path from 'path';
 // import { fileURLToPath } from 'url';
 
 const app = express();
+app.use(helmet());
 
 // 1. Dynamic Versioning from ENV
 const API_VERSION = process.env.API_VERSION || 'v1';

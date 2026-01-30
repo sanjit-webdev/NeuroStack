@@ -259,6 +259,7 @@ Workers are imported in `src/modules/alero-ai/infra/workers/index.js`:
 - **Last conversation summary worker**: summarizes last user/assistant exchange and upserts `MessageSummary`
 - **Conversation snapshot worker**: every 10 messages, creates `ConversationContextSnapshot`
 - **User memory worker**: extracts stable user facts/preferences and upserts `UserMemory`
+- **Extract-text worker**: extracts `Document.extractedText` in background after uploads
 
 Redis connection: `src/modules/alero-ai/infra/redis.client.js`
 

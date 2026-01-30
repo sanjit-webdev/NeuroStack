@@ -5,13 +5,15 @@ import { processMessageAndChooseModel } from "./pipeline/preprocess.pipeline.js"
 import { generateResponse } from "./pipeline/generateResponse.pipeline.js";
 import { logUserUsage } from "./analytics/alero.analytics.js";
 import { GenerateSummery, enqueueConversationSnapshot, handleUserMemory } from "./memory/alero.summary.js";
-import { getMessagesUsingConversationId } from "./alero.repository.js"
+import { enqueueExtractTextJob } from "./rag/alero-extract-text.job.js";
 
 import {
   existConversation,
   createConversation,
   createMessage,
   updateMessage,
+  getMessagesUsingConversationId,
+  createDocument
 } from "./alero.repository.js";
 
 import { userMemoryBuild } from "./llm/userMemory.js"
@@ -20,6 +22,39 @@ import { calculateCost } from "./utils/cost.calculator.js";
 import ApiError from "../../utils/ApiError.js";
 import { AiProvider, FailureType } from "../../../prisma/generated/client/client.js";
 
+
+/**
+ * Handle File Upload Service
+ * Aligned with Prisma Document model: filename, tempPath, conversationId, etc.
+ */
+export async function handleUploadFile(fileData, metadata) {
+  try {
+    const { userId, conversationId } = metadata;
+
+    // 1. Prepare data for the repository
+    const docData = {
+      filename: fileData.originalname,
+      filePath: fileData.path,        
+      storageType: "LOCAL",           
+      status: "PENDING",              
+      userId: userId,
+      conversationId: conversationId, 
+    };
+
+    const document = await createDocument(docData);
+
+    // Offload extraction to background worker (non-blocking)
+    await enqueueExtractTextJob(document.id);
+
+    return {
+      id: document.id,
+      status: document.status
+    };
+
+  } catch (error) {
+    throw new Error(error.message || "Failed to record document metadata in database.");
+  }
+}
 
 export async function generateAleroResponse({
   user,

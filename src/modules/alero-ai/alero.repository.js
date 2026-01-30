@@ -223,3 +223,84 @@ export const getMessagesUsingConversationId = (conversationId, userId, limit = n
     },
   });
 };
+
+//////////////////////
+// DOCUMENTS (RAG)
+//////////////////////
+
+/**
+ * Create a Document record
+ * Stores the file path and metadata after uploadGuard passes.
+ */
+export const createDocument = (data, tx = prisma) => {
+  return tx.document.create({ data });
+};
+
+/**
+ * Get a document by ID
+ */
+export const getDocumentById = (documentId, tx = prisma) => {
+  return tx.document.findUnique({
+    where: { id: documentId },
+    include: { chunks: false } // Change to true if you want chunks included
+  });
+};
+
+/**
+ * update document by ID
+ */
+export const updateDocument = (documentId, data, tx = prisma) => {
+  return tx.document.update({
+    where: { id: documentId },
+    data,
+  });
+};
+
+/**
+ * Link Chunks to a Document
+ * This handles the vector data we set up in Postgres 17.
+ * Note: Since 'embedding' is an Unsupported("vector"), 
+ * we often use raw SQL for the actual insertion of the vector.
+ */
+export const createDocumentChunk = async (data, tx = prisma) => {
+  const { id, content, embedding, documentId, metadata } = data;
+
+  // We use executeRaw because Prisma's standard create 
+  // doesn't always handle the ::vector cast automatically for Unsupported types.
+  return tx.$executeRaw`
+    INSERT INTO "DocumentChunk" (id, content, embedding, "documentId", metadata, "createdAt")
+    VALUES (
+      ${id}, 
+      ${content}, 
+      ${embedding}::vector, 
+      ${documentId}, 
+      ${metadata}::jsonb, 
+      NOW()
+    )
+  `;
+};
+
+/**
+ * Similarity Search
+ * Finds the most relevant chunks based on vector distance.
+ */
+export const searchSimilarChunks = (vector, limit = 5, tx = prisma) => {
+  // Using Cosine Distance (<=>)
+  return tx.$queryRaw`
+    SELECT id, content, "documentId", metadata, 
+           1 - (embedding <=> ${vector}::vector) AS similarity
+    FROM "DocumentChunk"
+    ORDER BY similarity DESC
+    LIMIT ${limit}
+  `;
+};
+
+/**
+ * Delete a document and its chunks
+ * (Foreign key CASCADE handles the chunks automatically in your DB schema)
+ */
+export const deleteDocument = (documentId, tx = prisma) => {
+  return tx.document.delete({
+    where: { id: documentId },
+  });
+};

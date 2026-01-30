@@ -1,4 +1,27 @@
-import { generateAleroResponse, getChatHistoryService } from "./alero.service.js";
+import { handleUploadFile, generateAleroResponse, getChatHistoryService } from "./alero.service.js";
+
+export const uploadFile = async (req, res) => {
+    try {
+        const result = await handleUploadFile(req.file, {
+            userId: req.user.id, 
+            conversationId: req.body.conversationId
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Upload successful",
+            data: {
+                fileId: result.id
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({ 
+            success: false,
+            message: "Internal server error during upload",
+            errors: [error.message] 
+        });
+    }
+};
 
 export const chat = async (req, res, next) => {
   try {

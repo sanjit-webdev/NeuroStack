@@ -66,3 +66,4 @@ temp/
 *.pid
 
 localdata/
+storage/

@@ -43,7 +43,7 @@ export const authenticate = async (req, res, next) => {
     });
 
     if (!user) {
-      throw new ApiError(401, "User not found");
+      throw new ApiError(401, "Invalid or expired token");
     }
 
     req.user = user;

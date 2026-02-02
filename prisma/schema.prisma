@@ -223,11 +223,18 @@ model ConversationContextSnapshot {
   @@index([conversationId])
 }
 
-enum ProcessingStatus {
-  PENDING
-  PROCESSING
-  COMPLETED
-  FAILED
+enum RagProcessingStatus {
+  // Stage 1: Text Extraction (PDF -> Text)
+  TEXT_EXTRACTION_PENDING
+  TEXT_EXTRACTION_PROCESSING
+  TEXT_EXTRACTION_COMPLETED
+  TEXT_EXTRACTION_FAILED
+
+  // Stage 2: Vectorization (Text -> Gemini -> Vector DB)
+  EMBEDDING_PENDING
+  EMBEDDING_PROCESSING
+  EMBEDDING_COMPLETED
+  EMBEDDING_FAILED
 }
 
 model Document {
@@ -235,7 +242,7 @@ model Document {
   filename       String
   filePath       String
   storageType    String
-  status         ProcessingStatus @default(PENDING)
+  status         RagProcessingStatus @default(TEXT_EXTRACTION_PENDING)
   conversationId String
   conversation   Conversation     @relation(fields: [conversationId], references: [id])
   extractedText  String?          @db.Text // Use ? because 2GB text won't fit in a standard string easily
@@ -253,7 +260,7 @@ model DocumentChunk {
   // The vector column. 
   // '1536' is the dimension for OpenAI embeddings (text-embedding-3-small).
   // If using Gemini/Ollama, this number may change.
-  embedding Unsupported("vector(1536)")?
+  embedding Unsupported("vector(3072)")?
 
   documentId String
   document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)

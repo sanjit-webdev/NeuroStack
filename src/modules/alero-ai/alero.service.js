@@ -5,7 +5,8 @@ import { processMessageAndChooseModel } from "./pipeline/preprocess.pipeline.js"
 import { generateResponse } from "./pipeline/generateResponse.pipeline.js";
 import { logUserUsage } from "./analytics/alero.analytics.js";
 import { GenerateSummery, enqueueConversationSnapshot, handleUserMemory } from "./memory/alero.summary.js";
-import { enqueueExtractTextJob } from "./rag/alero-extract-text.job.js";
+import { enqueueExtractTextJob } from "./rag/rag.service.js";
+import { embedText } from "./rag/embeddings.js";
 
 import {
   existConversation,
@@ -20,7 +21,8 @@ import { userMemoryBuild } from "./llm/userMemory.js"
 
 import { calculateCost } from "./utils/cost.calculator.js";
 import ApiError from "../../utils/ApiError.js";
-import { AiProvider, FailureType } from "../../../prisma/generated/client/client.js";
+import { AiProvider, FailureType, RagProcessingStatus } from "../../../prisma/generated/client/client.js";
+
 
 
 /**
@@ -36,7 +38,7 @@ export async function handleUploadFile(fileData, metadata) {
       filename: fileData.originalname,
       filePath: fileData.path,        
       storageType: "LOCAL",           
-      status: "PENDING",              
+      status: RagProcessingStatus.TEXT_EXTRACTION_PENDING,              
       userId: userId,
       conversationId: conversationId, 
     };
@@ -44,8 +46,7 @@ export async function handleUploadFile(fileData, metadata) {
     const document = await createDocument(docData);
 
     // Offload extraction to background worker (non-blocking)
-    await enqueueExtractTextJob(document.id);
-
+    enqueueExtractTextJob(document.id);
     return {
       id: document.id,
       status: document.status
@@ -61,6 +62,8 @@ export async function generateAleroResponse({
   message,
   conversationId,
 }) {
+  console.log(await embedText("98af7dec-833f-4394-a0dd-fbb885f7508c"));
+  return;
   const startedAt = performance.now();
   let userMessage;
   let assistantMessage;

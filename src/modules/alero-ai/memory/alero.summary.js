@@ -41,6 +41,7 @@ export async function enqueueConversationSnapshot(conversationId) {
     console.error("Snapshot queue error:", err.message);
   }
 }
+
 export async function handleUserMemory({
   userId,
   userMessage,

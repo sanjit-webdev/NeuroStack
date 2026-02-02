@@ -6,6 +6,10 @@ import logger from "../../../../config/logger.js";
 
 import { updateDocument } from "../../alero.repository.js";
 import { fileProcessor } from "../../rag/fileProcessor.js";
+import { enqueueEmbedTextQueue } from "../../rag/rag.service.js";
+import { RagProcessingStatus } from '../../../../../prisma/generated/client/index.js';
+
+
 
 logger.info("Alero Extract-Text Worker starting");
 
@@ -25,14 +29,11 @@ const worker = new Worker(
       });
 
       // Mark processing
-      await updateDocument(documentId, { status: "PROCESSING" });
-
-      // Extract + persist extractedText (handled inside fileProcessor for PDF)
+      await updateDocument(documentId, { status: RagProcessingStatus.TEXT_EXTRACTION_PROCESSING });
       await fileProcessor.extractContextFromFile(documentId);
+      await updateDocument(documentId, { status: RagProcessingStatus.TEXT_EXTRACTION_COMPLETED });
 
-      // Mark complete (even for txt files where extractedText isn't written yet,
-      // we still mark completion; see fileProcessor for persisted fields)
-      await updateDocument(documentId, { status: "COMPLETED" });
+      enqueueEmbedTextQueue(documentId);
 
       logger.info("Extract-text job completed", {
         jobId: job.id,
@@ -48,7 +49,7 @@ const worker = new Worker(
 
       // Best effort mark as failed
       try {
-        await updateDocument(documentId, { status: "FAILED" });
+        await updateDocument(documentId, { status: RagProcessingStatus.TEXT_EXTRACTION_FAILED });
       } catch (dbErr) {
         logger.error("Failed to update document status to FAILED", {
           documentId,

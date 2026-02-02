@@ -147,7 +147,7 @@ CREATE TABLE "ConversationContextSnapshot" (
 CREATE TABLE "Document" (
     "id" TEXT NOT NULL,
     "filename" TEXT NOT NULL,
-    "tempPath" TEXT NOT NULL,
+    "filePath" TEXT NOT NULL,
     "storageType" TEXT NOT NULL,
     "status" "ProcessingStatus" NOT NULL DEFAULT 'PENDING',
     "conversationId" TEXT NOT NULL,
@@ -162,7 +162,7 @@ CREATE TABLE "Document" (
 CREATE TABLE "DocumentChunk" (
     "id" TEXT NOT NULL,
     "content" TEXT NOT NULL,
-    "embedding" vector(1536),
+    "embedding" vector(3072),
     "documentId" TEXT NOT NULL,
     "metadata" JSONB,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

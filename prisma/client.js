@@ -2,6 +2,9 @@ import pg from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from './generated/client/index.js';
 
+import pkg from './generated/client/index.js';
+const { Prisma } = pkg;
+
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const adapter = new PrismaPg(pool);
 
@@ -27,3 +30,4 @@ const prisma = new PrismaClient({ adapter }).$extends({
 });
 
 export default prisma;
+export { Prisma };

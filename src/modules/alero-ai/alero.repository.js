@@ -1,5 +1,4 @@
-import prisma from "../../../prisma/client.js";
-
+import prisma, { Prisma } from "../../../prisma/client.js";
 //////////////////////
 // CONVERSATION
 //////////////////////
@@ -124,7 +123,7 @@ export const getSummaryMessages = (
  * Create a usage log (ALWAYS linked to ASSISTANT message)
  */
 export const createUsageLog = (data, tx = prisma) => {
-  return tx.usageLog.create({data});
+  return tx.usageLog.create({ data });
 };
 
 
@@ -199,7 +198,7 @@ export const createConversationContextSnapshot = (
 };
 
 export const getMessagesUsingConversationId = (conversationId, userId, limit = null, tx = prisma) => {
-  
+
   // If limit is provided, use it; otherwise, Prisma retrieves all if take is undefined
   const findOptions = limit ? { take: limit } : {};
 
@@ -242,7 +241,35 @@ export const createDocument = (data, tx = prisma) => {
 export const getDocumentById = (documentId, tx = prisma) => {
   return tx.document.findUnique({
     where: { id: documentId },
-    include: { chunks: false } // Change to true if you want chunks included
+    include: {
+      _count: {
+        select: { chunks: true } // Tells you how many chunks exist without loading them all
+      }
+    }
+  });
+};
+
+/**
+ * Get a document by ID
+ */
+export const getDocumentByConversationId = (documentId, tx = prisma) => {
+  return tx.document.findUnique({
+    where: { id: documentId },
+    include: {
+      _count: {
+        select: { chunks: true } // Tells you how many chunks exist without loading them all
+      }
+    }
+  });
+};
+
+/**
+ * Returns the number of chunks existing for a specific document.
+ * Used to determine if embedding should be skipped.
+ */
+export const countDocumentChunks = async (documentId, tx = prisma) => {
+  return await tx.documentChunk.count({
+    where: { documentId: documentId }
   });
 };
 
@@ -262,34 +289,44 @@ export const updateDocument = (documentId, data, tx = prisma) => {
  * Note: Since 'embedding' is an Unsupported("vector"), 
  * we often use raw SQL for the actual insertion of the vector.
  */
-export const createDocumentChunk = async (data, tx = prisma) => {
-  const { id, content, embedding, documentId, metadata } = data;
+export const createDocumentChunksBulk = async (chunks, tx = prisma) => {
+  if (!chunks || chunks.length === 0) return;
 
-  // We use executeRaw because Prisma's standard create 
-  // doesn't always handle the ::vector cast automatically for Unsupported types.
-  return tx.$executeRaw`
-    INSERT INTO "DocumentChunk" (id, content, embedding, "documentId", metadata, "createdAt")
-    VALUES (
-      ${id}, 
-      ${content}, 
-      ${embedding}::vector, 
-      ${documentId}, 
-      ${metadata}::jsonb, 
-      NOW()
-    )
-  `;
+  // 1. Map chunks into individual SQL row fragments
+  const rowFragments = chunks.map(c => {
+      const vectorString = `[${c.embedding.join(",")}]`;
+      // We use Prisma.sql for the inner row to keep types safe
+      return Prisma.sql`(${c.id}, ${c.content}, ${vectorString}::vector, ${c.documentId}, ${c.metadata}::jsonb, NOW())`
+    }
+  );
+
+  try {
+    // 2. Join the row fragments with commas
+    // The final result must be: INSERT ... VALUES (row1), (row2), (row3)
+    return await tx.$executeRaw`
+      INSERT INTO "DocumentChunk" (id, content, embedding, "documentId", metadata, "createdAt")
+      VALUES ${Prisma.join(rowFragments)}
+    `;
+  } catch (error) {
+    // Check for common pgvector issues (like dimension mismatch)
+    if (error.message.includes('vector')) {
+      console.error("[VECTOR-SIZE-ERROR]: Vector dimension mismatch. Expected 3072.");
+    }
+    console.error("[BULK-INSERT-ERROR]:", error);
+    throw error;
+  }
 };
 
 /**
  * Similarity Search
  * Finds the most relevant chunks based on vector distance.
  */
-export const searchSimilarChunks = (vector, limit = 5, tx = prisma) => {
-  // Using Cosine Distance (<=>)
+export const searchSimilarChunks = (vector, limit = 5, threshold = 0.5, tx = prisma) => {
   return tx.$queryRaw`
     SELECT id, content, "documentId", metadata, 
            1 - (embedding <=> ${vector}::vector) AS similarity
     FROM "DocumentChunk"
+    WHERE 1 - (embedding <=> ${vector}::vector) > ${threshold}
     ORDER BY similarity DESC
     LIMIT ${limit}
   `;

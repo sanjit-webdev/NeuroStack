@@ -1,7 +1,6 @@
 import { PDFParse } from "pdf-parse";
 import fs from "node:fs/promises";
 
-import { flystorage } from '../infra/storage.config.js';
 import { getDocumentById, updateDocument } from "../alero.repository.js";
 
 export const fileProcessor = {
@@ -50,38 +49,7 @@ export const fileProcessor = {
             return await this._streamSearch(file.path, keywords, contextWindow);
         }
     },
-
-    /**
-     * Helper: Memory-efficient stream search for local disk files.
-     */
-    async _streamSearch(filePath, keywords, limit) {
-        const fileStream = fs.createReadStream(filePath);
-        const rl = readline.createInterface({
-            input: fileStream,
-            crlfDelay: Infinity
-        });
-
-        let foundContext = "";
-        const searchTerms = keywords.map(k => k.toLowerCase());
-
-        for await (const line of rl) {
-            const lowerLine = line.toLowerCase();
-            const matches = searchTerms.some(term => lowerLine.includes(term));
-
-            if (matches) {
-                foundContext += line + "\n";
-            }
-
-            // Stop if we've collected enough context for the LLM prompt
-            if (foundContext.length >= limit) {
-                rl.close();
-                fileStream.destroy();
-                break;
-            }
-        }
-        return foundContext;
-    },
-
+    
     /**
      * Helper: Basic string search for smaller buffers.
      */

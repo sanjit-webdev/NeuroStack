@@ -13,7 +13,7 @@ const RoutingSchema = z.object({
   word: z.string().nullable(),
 });
 
-export default async function callGemini(prompt, systemInstruction = "", selectedModel = 'MAIN', isJSON = false) {
+export async function callGemini(prompt, systemInstruction = "", selectedModel = 'MAIN', isJSON = false) {
   try {
     const modelId = MODELS[ROUTES.GEMINI][selectedModel];
     let textResponse;
@@ -62,5 +62,19 @@ export default async function callGemini(prompt, systemInstruction = "", selecte
     };
   } catch (error) {
     throw new Error(`Gemini SDK Error: ${error.message}`);
+  }
+}
+
+export async function callGeminiForRag(text) {
+  try {
+    const response = await ai.models.embedContent({
+      model: "models/gemini-embedding-001",
+      contents: [text] 
+    });
+
+    return response.embeddings[0].values;
+  } catch (error) {
+    console.error("Embedding Error:", error);
+    throw error;
   }
 }

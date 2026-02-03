@@ -1,11 +1,11 @@
 {
-  "name": "alero-ai-backend",
+  "name": "multi-llm-core",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "workers": "node src/modules/alero-ai/infra/workers/index.js"
+    "workers": "node src/modules/multi-llm-core/infra/workers/index.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.71.2",

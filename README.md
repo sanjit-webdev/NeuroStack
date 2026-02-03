@@ -1,4 +1,4 @@
-# Alero AI Backend
+# Multi LLm Backend
 
 Node.js/Express backend that powers an AI chat experience with:
 
@@ -38,7 +38,7 @@ Node.js/Express backend that powers an AI chat experience with:
 │  └─ modules/
 │     ├─ users/                  # auth/register/login/refresh/logout
 │     ├─ admin/                  # export endpoints
-│     └─ alero-ai/               # chat pipeline + providers + workers
+│     └─ multi-llm-core/         # chat pipeline + providers + workers + rag
 ├─ prisma/
 │  ├─ schema.prisma              # DB schema
 │  ├─ client.js                  # Prisma client (PG adapter) + query extension
@@ -190,15 +190,15 @@ All routes are rate limited.
 - `POST /api/v1/users/logout`
   - Body: `{ refreshToken }` (revokes refresh token)
 
-### Alero Chat (`/alero`)
+### Multi-LLM Core (`/multi-llm`)
 
 Requires `Authorization: Bearer <accessToken>`.
 
-- `POST /api/v1/alero/chat`
+- `POST /api/v1/multi-llm/chat`
   - Body: `{ message: string, conversationId?: string }`
   - Returns: `{ assistant, answer, conversationId }`
 
-- `POST /api/v1/alero/chat/list`
+- `POST /api/v1/multi-llm/chat/list`
   - Body: `{ conversationId: string }`
   - Returns: messages for that conversation (scoped to authenticated user)
 
@@ -213,9 +213,9 @@ Security behavior in `src/middlewares/auth.middleware.js`:
 
 ---
 
-## Alero AI module (high level)
+## Multi-LLM Core module (high level)
 
-Main flow: `src/modules/alero-ai/alero.service.js`
+Main flow: `src/modules/multi-llm-core/multi.llm.core.service.js`
 
 1. Create (or reuse) a **Conversation**
 2. Persist the **USER** message
@@ -253,7 +253,7 @@ Run all workers with:
 npm run workers
 ```
 
-Workers are imported in `src/modules/alero-ai/infra/workers/index.js`:
+Workers are imported in `src/modules/multi-llm-core/infra/workers/index.js`:
 
 - **Analytics worker**: persists `UsageLog`
 - **Last conversation summary worker**: summarizes last user/assistant exchange and upserts `MessageSummary`
@@ -261,7 +261,7 @@ Workers are imported in `src/modules/alero-ai/infra/workers/index.js`:
 - **User memory worker**: extracts stable user facts/preferences and upserts `UserMemory`
 - **Extract-text worker**: extracts `Document.extractedText` in background after uploads
 
-Redis connection: `src/modules/alero-ai/infra/redis.client.js`
+Redis connection: `src/modules/multi-llm-core/infra/redis.client.js`
 
 ---
 
@@ -296,4 +296,4 @@ Workflow: `.github/workflows/ci-cd.yml`
 ## Notes / Known caveats
 
 - There is a Sequelize config file (`src/config/database.js`) but the main code paths use Prisma.
-- `rag/embeddings.js` and `rag/retriever.js` are currently stubs.
+- `rag/embeddings.js` and `rag/retriever.js` are being developed.

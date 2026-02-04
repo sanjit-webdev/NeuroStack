@@ -1,0 +1,77 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: always
+    environment:
+      POSTGRES_USER: apple
+      POSTGRES_PASSWORD: apple123
+      POSTGRES_DB: multi_llm_core
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U apple -d multi_llm_core"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  prisma-studio:
+    build: .
+    command: npx prisma studio --port 5555 --browser none
+    ports:
+      - "5555:5555"
+    environment:
+      DATABASE_URL: postgres://apple:apple123@db:5432/multi_llm_core
+    depends_on:
+      - db
+
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build: .
+    # This line overrides the CMD in your Dockerfile
+    command: npm run workers
+    volumes:
+      - ./storage:/usr/src/app/storage
+    environment:
+      DATABASE_URL: postgres://apple:apple123@db:5432/multi_llm_core
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/usr/src/app            
+      - ./storage:/usr/src/app/storage
+      - /usr/src/app/node_modules 
+    environment:
+      # Use the same names your code expects!
+      DATABASE_URL: postgres://apple:apple123@db:5432/multi_llm_core
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      # Keep this just in case you use the URL approach elsewhere
+      REDIS_URL: redis://redis:6379 
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

@@ -1,0 +1,69 @@
+# =========================
+# Node.js
+# =========================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# =========================
+# Prisma (New Additions)
+# =========================
+# Ignore the generated client (especially since you use a custom output folder)
+/prisma/generated/
+# Ignore migration lock files if you are working in a team
+*.prisma-lock
+
+# =========================
+# Environment variables
+# =========================
+.env
+.env.*
+!.env.example
+
+# =========================
+# Logs
+# =========================
+logs/
+*.log
+
+# =========================
+# OS files
+# =========================
+.DS_Store
+Thumbs.db
+
+# =========================
+# Editor / IDE
+# =========================
+.vscode/
+.idea/
+*.swp
+
+# =========================
+# Build / Coverage
+# =========================
+dist/
+build/
+coverage/
+
+# =========================
+# Database
+# =========================
+*.sqlite
+*.sqlite-journal
+*.db
+*.db-journal
+postgres-data/
+
+# =========================
+# Temporary files / Runtime
+# =========================
+tmp/
+temp/
+.pid
+*.pid
+
+localdata/
+storage/
